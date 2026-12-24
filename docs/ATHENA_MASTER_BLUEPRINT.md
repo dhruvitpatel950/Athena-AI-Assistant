@@ -644,6 +644,7 @@ The first-release folders already exist. Create any other folder only when its f
 ```text
 athena/
 |-- README.md
+|-- Dockerfile
 |-- docker-compose.yml
 |-- .env.example
 |-- docs/

@@ -1,0 +1,14 @@
+name: athena
+
+services:
+  athena-app:
+    build: .
+    ports:
+      # Athena has no login, so only this machine can reach it.
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      start_interval: 1s

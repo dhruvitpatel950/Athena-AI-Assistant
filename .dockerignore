@@ -1,0 +1,5 @@
+# Send only the files that the Dockerfile copies. This keeps .env out of the image.
+*
+!backend/pyproject.toml
+!backend/app
+**/__pycache__
