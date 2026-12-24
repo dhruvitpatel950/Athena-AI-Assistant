@@ -2,4 +2,8 @@
 *
 !backend/pyproject.toml
 !backend/app
+!frontend
+frontend/node_modules
+frontend/dist
+**/.env*
 **/__pycache__
