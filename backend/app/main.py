@@ -1,11 +1,19 @@
+import logging
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
+from fastapi import Depends, FastAPI
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-WEB_APP = Path(__file__).parents[2] / "frontend" / "dist"
+from app.api import chat
+from app.core.security import WebApp, reject_foreign_origin
 
-app = FastAPI(title="Athena")
+WEB_FILES = Path(__file__).parents[2] / "frontend" / "dist"
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s %(message)s")
+
+app = FastAPI(title="Athena", dependencies=[Depends(reject_foreign_origin)])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+app.include_router(chat.router)
 
 
 @app.get("/health")
@@ -14,5 +22,5 @@ async def health() -> dict[str, str]:
 
 
 # Keep this last, because "/" matches every path. The folder exists only after a frontend build.
-if WEB_APP.is_dir():
-    app.mount("/", StaticFiles(directory=WEB_APP, html=True))
+if WEB_FILES.is_dir():
+    app.mount("/", WebApp(directory=WEB_FILES, html=True))

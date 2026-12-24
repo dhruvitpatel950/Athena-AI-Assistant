@@ -3,6 +3,9 @@ name: athena
 services:
   athena-app:
     build: .
+    env_file:
+      - path: .env
+        required: false
     ports:
       # Athena has no login, so only this machine can reach it.
       - "127.0.0.1:8000:8000"

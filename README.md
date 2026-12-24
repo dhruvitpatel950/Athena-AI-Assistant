@@ -6,19 +6,25 @@
 
 Athena is a self-hosted personal AI assistant. The goal is one assistant for your documents, research, learning, coding, and daily tasks, running on your own machine.
 
-**Status: early development.** Athena has a web page and a health check. It cannot chat or read documents yet.
+**Status: early development.** You can chat with Athena in the browser. It cannot save conversations or read documents yet.
 
 ## Start Athena
 
-You need [Docker](https://docs.docker.com/engine/install/) with Docker Compose.
+You need [Docker](https://docs.docker.com/engine/install/) with Docker Compose, and an [OpenAI API key](https://platform.openai.com/api-keys). OpenAI charges your account for each message.
 
 ```bash
 git clone https://github.com/dhruvitpatel950/Athena-AI-Assistant.git
 cd Athena-AI-Assistant
-docker compose up -d --build
+cp .env.example .env
 ```
 
-Open **http://localhost:8000**. The page shows "Athena is ready."
+Open `.env` and add your key after `OPENAI_API_KEY=`. Then start Athena:
+
+```bash
+docker compose up -d --build --wait
+```
+
+Open **http://localhost:8000** and ask a question. After you change `.env`, run the start command again.
 
 To stop Athena:
 
@@ -26,12 +32,14 @@ To stop Athena:
 docker compose down
 ```
 
+Your messages go to OpenAI. Athena asks OpenAI not to save the responses, but OpenAI can keep logs to detect abuse.
+
 > [!WARNING]
 > Athena has no login. Docker makes it available only on your own machine. Do not open port 8000 to a network or the internet.
 
 ## Develop
 
-You need Python 3.11 or newer, and Node.js 22.12 or newer. Stop the Docker version first, because both use port 8000.
+You need Python 3.11 or newer, and Node.js 22.18 or newer. Create `.env` as shown above. Stop the Docker version first, because both use port 8000.
 
 **Terminal 1: backend**
 
@@ -55,14 +63,14 @@ Open **http://localhost:5173**. The page updates when you change the code.
 **Run the tests:**
 
 ```bash
-cd backend
-.venv/bin/pytest
+(cd backend && .venv/bin/pytest)
+(cd frontend && npm test)
 ```
 
 ## Roadmap to the first release
 
 - [x] **Phase 0:** backend, web page, and Docker
-- [ ] **Phase 1:** chat with an AI model
+- [x] **Phase 1:** chat with an AI model
 - [ ] **Phase 2:** saved conversations and PDF upload
 - [ ] **Phase 3:** search in your documents
 - [ ] **Phase 4:** one MCP server for Athena's tools
@@ -75,6 +83,7 @@ cd backend
 |---|---|---|
 | Web page | React, TypeScript, Tailwind CSS | |
 | Backend | Python, FastAPI | MCP Python SDK |
+| AI model | OpenAI | |
 | Storage | | PostgreSQL, Qdrant, RustFS |
 | Runtime | Docker Compose | |
 

@@ -567,7 +567,7 @@ Keep these values in configuration. Change them when real use gives a reason.
 | `top_k` | 8 by default, 20 maximum |
 | Searches for one question | 3 |
 | Evidence sent to the model | 8,000 tokens |
-| Answer length | 2,000 tokens |
+| Answer length, including hidden reasoning tokens | 8,000 tokens |
 | Time for one chat request | 120 seconds |
 
 ### Documents are untrusted
@@ -625,7 +625,8 @@ Docker Compose project: athena
 | Vector search | Qdrant | Agreed |
 | Object storage | RustFS, through the standard S3 API | Agreed |
 | PDF extraction | PyMuPDF | Proposed, see the license note |
-| Models and embeddings | Small adapters, provider not chosen | Adapter agreed, provider open |
+| Chat model | OpenAI Responses API, behind a small adapter | Agreed for now, replaceable |
+| Embeddings | Small adapter, provider not chosen | Adapter agreed, provider open |
 | Background jobs | Celery and Redis | When triggered |
 | Workflows | LangGraph | When triggered |
 | Runtime | Docker Compose on Ubuntu | Agreed |
@@ -800,7 +801,6 @@ These follow the coding handoff where it takes a position, because it calls itse
 
 | Decision | Recommendation | Needed by |
 |---|---|---|
-| Chat model provider | Compare two on your own questions for quality, cost, and privacy | Phase 1 |
 | Login | None while limited to this machine, with a built-in owner record | Before remote access |
 | One or many knowledge bases | One default, with the data model ready for more | Phase 2 |
 | Embedding provider | Decide local or hosted first, since hosted sends full document text out | Phase 3 |
