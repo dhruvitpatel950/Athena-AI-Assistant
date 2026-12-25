@@ -3,6 +3,7 @@ from sqlalchemy import (
     BigInteger,
     Column,
     DateTime,
+    ForeignKey,
     Identity,
     Integer,
     MetaData,
@@ -34,6 +35,41 @@ model_calls = Table(
     Column("full_price_usd", Numeric),
 )
 
+# Athena has no login yet. The migration creates one user, who owns everything.
+users = Table(
+    "users",
+    metadata,
+    Column("id", BigInteger, Identity(), primary_key=True),
+    Column("display_name", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+conversations = Table(
+    "conversations",
+    metadata,
+    Column("id", BigInteger, Identity(), primary_key=True),
+    Column("user_id", ForeignKey("users.id"), nullable=False, index=True),
+    Column("title", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+messages = Table(
+    "messages",
+    metadata,
+    Column("id", BigInteger, Identity(), primary_key=True),
+    Column(
+        "conversation_id",
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    ),
+    Column("role", Text, nullable=False),  # user or assistant
+    Column("content", Text, nullable=False),
+    Column("status", Text, nullable=False),  # complete or incomplete
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
 # shortcut: a new connection for each use, add a pool when Athena has more than one user
 engine = create_async_engine(
     URL.create(
@@ -45,5 +81,6 @@ engine = create_async_engine(
         database="athena",
     ),
     poolclass=NullPool,
+    hide_parameters=True,  # keep messages out of error logs
     connect_args={"connect_timeout": 5},
 )

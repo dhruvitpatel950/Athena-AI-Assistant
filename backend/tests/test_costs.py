@@ -11,7 +11,7 @@ from app.adapters.database import model_calls
 from app.adapters.openai_chat import ModelError, TokenUsage
 from app.services.costs import price
 
-HELLO = {"messages": [{"role": "user", "content": "Hello"}]}
+HELLO = {"content": "Hello"}
 
 
 @pytest.mark.parametrize(
@@ -95,7 +95,7 @@ def test_does_not_ask_openai_when_the_cost_cannot_be_saved(client, monkeypatch, 
 
     answer = chat(client, monkeypatch, "Hi")
 
-    assert "no_database" in answer and "token" not in answer
+    assert "no_database" in answer and "event: token" not in answer
     assert client.get("/api/v1/costs").status_code == 503
     assert db.scalar(select(model_calls.c.id)) is None
 

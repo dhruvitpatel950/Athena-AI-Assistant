@@ -1,72 +1,61 @@
 import logging
 from collections.abc import AsyncIterator
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, StringConstraints, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.adapters import openai_chat
-from app.core.config import settings
-from app.services import costs
+from app.adapters.openai_chat import ModelError
+from app.services import chat, conversations
 
 logger = logging.getLogger(__name__)
 
-INSTRUCTIONS = """You are Athena, a personal AI assistant. Be calm, precise, and clear.
-Say when you are not sure. You cannot read the user's documents, search the web, \
-or take actions yet. Say so if the user asks for that."""
-
-# shortcut: older messages are forgotten, replace with a token limit when long chats need it
-HISTORY_LIMIT = 20
-
 router = APIRouter(prefix="/api/v1")
 
-
-class Message(BaseModel):
-    role: Literal["user", "assistant"]
-    content: Annotated[str, Field(min_length=1, max_length=50_000)]
+# PostgreSQL cannot store the character \x00.
+Question = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=50_000, pattern=r"^[^\x00]*$"
+    ),
+]
 
 
 class ChatRequest(BaseModel):
-    # shortcut: the browser sends the history, until PostgreSQL saves it in Phase 2
-    messages: Annotated[list[Message], Field(min_length=1)]
+    conversation_id: int | None = None  # empty: start a new conversation
+    content: Question | None = None  # empty: answer the last question again
 
-    @field_validator("messages")
-    @classmethod
-    def last_message_is_from_user(cls, messages: list[Message]) -> list[Message]:
-        if messages[-1].role != "user":
-            raise ValueError("The last message must be from the user.")
-        return messages
+    @model_validator(mode="after")
+    def has_a_question(self):
+        if self.conversation_id is None and self.content is None:
+            raise ValueError("Send a message, or a conversation to answer again.")
+        return self
+
+
+def _error(code: str, message: str, retryable: bool) -> ServerSentEvent:
+    return ServerSentEvent(
+        event="error", data={"code": code, "message": message, "retryable": retryable}
+    )
 
 
 @router.post("/chat", response_class=EventSourceResponse)
-async def chat(request: ChatRequest) -> AsyncIterator[ServerSentEvent]:
-    history = [message.model_dump() for message in request.messages[-HISTORY_LIMIT:]]
-    model = settings.openai_model
+async def send_message(request: ChatRequest) -> AsyncIterator[ServerSentEvent]:
     try:
-        # Save the call first, so no answer can cost money without a record.
-        call_id = await costs.start(model)
+        turn = await conversations.start_turn(request.conversation_id, request.content)
+        yield ServerSentEvent(
+            event="message_started", data={"conversation_id": turn.conversation_id}
+        )
+        async for text in chat.answer(turn):
+            yield ServerSentEvent(event="token", data={"text": text})
+    except conversations.NotFound:
+        yield _error("not_found", "This chat was deleted.", False)
+    except ModelError as error:
+        yield _error(error.code, error.message, error.retryable)
     except SQLAlchemyError as error:
         logger.error("database not available error=%s", type(error).__name__)
         message = "Athena's database is not available. Check that it is running."
-        yield ServerSentEvent(
-            event="error", data={"code": "no_database", "message": message, "retryable": True}
-        )
-        return
-
-    try:
-        async for part in openai_chat.stream_reply(INSTRUCTIONS, history):
-            if isinstance(part, openai_chat.TokenUsage):
-                await costs.finish(call_id, model, part)
-            else:
-                yield ServerSentEvent(event="token", data={"text": part})
-    except openai_chat.ModelError as error:
-        if error.code in openai_chat.NOT_CHARGED:
-            await costs.discard(call_id)
-        yield ServerSentEvent(
-            event="error",
-            data={"code": error.code, "message": error.message, "retryable": error.retryable},
-        )
+        yield _error("no_database", message, True)
     else:
         yield ServerSentEvent(event="message_completed", data={})

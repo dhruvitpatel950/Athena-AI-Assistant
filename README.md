@@ -6,7 +6,7 @@
 
 Athena is a self-hosted personal AI assistant. The goal is one assistant for your documents, research, learning, coding, and daily tasks, running on your own machine.
 
-**Status: early development.** You can chat with Athena in the browser, and see what it costs. It cannot save conversations or read documents yet.
+**Status: early development.** You can chat with Athena in the browser, open your saved chats, and see what it costs. It cannot read documents yet.
 
 ## Start Athena
 
@@ -37,7 +37,7 @@ To stop Athena:
 docker compose down
 ```
 
-Do not add `-v` to this command. It deletes the database, and all saved costs with it.
+Do not add `-v` to this command. It deletes the database, with all saved chats and costs.
 
 ## See the cost
 
@@ -51,6 +51,8 @@ Athena calculates both from the tokens that OpenAI reports for each answer. The 
 ## Privacy
 
 Your messages go to OpenAI. Athena asks OpenAI not to save the responses, but OpenAI can keep logs to detect abuse.
+
+Athena saves your chats in its database on your machine. They are not encrypted. When you delete a chat, Athena deletes its messages but keeps its costs.
 
 > [!WARNING]
 > Athena has no login. Docker makes it available only on your own machine. Do not open port 8000 to a network or the internet.
@@ -96,7 +98,7 @@ Open **http://localhost:5173**. The page updates when you change the code.
 
 - [x] **Phase 0:** backend, web page, and Docker
 - [x] **Phase 1:** chat with an AI model
-- [ ] **Phase 2:** saved conversations and PDF upload
+- [ ] **Phase 2:** saved conversations (done) and PDF upload
 - [ ] **Phase 3:** search in your documents
 - [ ] **Phase 4:** one MCP server for Athena's tools
 - [ ] **Phase 5:** answers from your books, with page numbers
@@ -124,3 +126,4 @@ Open **http://localhost:5173**. The page updates when you change the code.
 
 - [Master blueprint](docs/ATHENA_MASTER_BLUEPRINT.md): the goal, architecture, and build plan
 - [Knowledge system](docs/KNOWLEDGE_SYSTEM.md): how Athena will read documents and answer questions
+- [Development log](docs/ATHENA_DEVELOPMENT_LOG.md): what was built, why, and what failed

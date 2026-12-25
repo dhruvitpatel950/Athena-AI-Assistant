@@ -1,13 +1,9 @@
-import logging
 from datetime import date
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
-from sqlalchemy.exc import SQLAlchemyError
 
 from app.services import costs
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1")
 
@@ -33,8 +29,4 @@ class CostReport(BaseModel):
 
 @router.get("/costs")
 async def get_costs() -> CostReport:
-    try:
-        return CostReport.model_validate(await costs.report())
-    except SQLAlchemyError as error:
-        logger.error("database not available error=%s", type(error).__name__)
-        raise HTTPException(503, "The database is not available.") from None
+    return CostReport.model_validate(await costs.report())

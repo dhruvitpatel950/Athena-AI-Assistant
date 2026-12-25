@@ -1,0 +1,47 @@
+# Athena development log
+
+What was built, why, what failed, and what is still unverified. Git shows the code changes, and the [blueprint](ATHENA_MASTER_BLUEPRINT.md) holds the plan.
+
+**Rules:** add an entry after each finished piece of work, newest first. Keep it short. Leave out a line that has nothing to say. This repository is public, so never write keys, passwords, or private details here.
+
+---
+
+## 2026-12-25: Saved conversations
+
+- **Built:** chats are saved in PostgreSQL. The sidebar lists them, and you can open, continue, and delete them. Each chat has its own address, so a refresh keeps it.
+- **Decided:** the server loads the history. The browser sends only the new message, or asks for a retry.
+- **Decided:** save the question and an empty answer before the call to OpenAI. A retry removes that answer, so an old answer that is saved late cannot come back.
+- **Decided:** one built-in user owns every chat, and each chat query checks the owner. This makes it easier to add a login later.
+- **Decided:** deleting a chat keeps its costs, because the money is already spent.
+- **Tested:** 55 backend and 6 frontend tests, a database upgrade that keeps old costs, a full Docker restart, and Chrome with a fake model: refresh, Stop, retry, delete, and phone size.
+- **Not verified:** a real OpenAI answer in a saved chat.
+- **Known limit:** opening another chat stops an answer that is still being written. The part that was written is saved.
+
+## 2026-12-25: Redesign of the chat and cost pages (`bb84b90`)
+
+- **Built:** a sidebar, a new start screen, and a 30-day cost chart. The logo's crescent marks each answer.
+- **Decided:** build the interface ourselves. The affectUI items put their styles inside the page, and Athena's security policy blocks that.
+- **Failed, then fixed:** links broke in the middle of a word.
+- **Tested:** 45 backend and 6 frontend tests, the production build, and Chrome at desktop and phone sizes with a fake model.
+- **Not verified:** a real OpenAI answer in the new design, and browsers other than Chrome.
+
+## 2026-12-25: Cost tracking (`209a096`)
+
+- **Built:** PostgreSQL, a record for each OpenAI call, and a cost page at `/dashboard`.
+- **Decided:** Athena counts its own tokens, so the costs cover only Athena. The page shows the price paid and the full price without caching.
+- **Decided:** save the record before the call to OpenAI, so no answer can cost money without a record. As a result, chat needs the database.
+- **Failed, then fixed:** the app and the database read the password from different places. Docker Compose now gives both the same one.
+- **Learned:** the first restart test compared two empty answers, so it proved nothing. Check that a test has real data.
+- **Known limit:** the cost is unknown when an answer is stopped, fails, or uses a model without a saved price.
+
+## 2026-12-25: Phase 1, chat with OpenAI (`8e3ef89`)
+
+- **Built:** answers that appear word by word, with Stop, retry, and clear errors.
+- **Decided:** answers never load remote images or run HTML, and links show their full address. A harmful answer could use these to leak private text.
+- **Failed, then fixed:** the browser still showed the old page after an update, most likely from its cache. The server now tells it to check for a new version.
+- **Known limits:** a page refresh clears the chat. The model sees only the last 20 messages.
+
+## 2026-12-25: Phase 0, foundation (`cc638d6` to `dd9cfa8`)
+
+- **Built:** the blueprint, the backend, the web page, and one Docker command that starts Athena.
+- **Decided:** one app with clear parts, not many small services. The storage is PostgreSQL, Qdrant, and RustFS, and each one is added only when a phase needs it.

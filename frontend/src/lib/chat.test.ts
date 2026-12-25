@@ -19,19 +19,25 @@ async function ask(text: string, size: number, status = 200) {
   globalThis.fetch = async () => new Response(body, { status })
   let answer = ''
   let error: ChatError | undefined
-  await streamChat([], (piece) => (answer += piece), new AbortController().signal).catch(
-    (e) => (error = e),
-  )
-  return { answer, error: error?.message, retryable: error?.retryable }
+  let id: number | undefined
+  await streamChat(
+    { conversation_id: null, content: 'Hello' },
+    (started) => (id = started),
+    (piece) => (answer += piece),
+    new AbortController().signal,
+  ).catch((e) => (error = e))
+  return { id, answer, error: error?.message, retryable: error?.retryable }
 }
 
 const token = (text: string) => `event: token\ndata: ${JSON.stringify({ text })}\n\n`
+const started = 'event: message_started\ndata: {"conversation_id":7}\n\n'
 const completed = 'event: message_completed\ndata: {}\n\n'
 
 test('reads the answer for every possible split', async () => {
-  const text = token('Hi 👋\n\n') + ': ping\n\n' + token('नमस्ते') + completed
+  const text = started + token('Hi 👋\n\n') + ': ping\n\n' + token('नमस्ते') + completed
   for (const size of [1, 2, 3, 7, 1000]) {
     assert.deepEqual(await ask(text, size), {
+      id: 7,
       answer: 'Hi 👋\n\nनमस्ते',
       error: undefined,
       retryable: undefined,
@@ -42,6 +48,7 @@ test('reads the answer for every possible split', async () => {
 test('keeps the partial answer and reports an error event', async () => {
   const failed = 'event: error\ndata: {"code":"no_credit","message":"No credit.","retryable":false}\n\n'
   assert.deepEqual(await ask(token('Hi') + failed, 5), {
+    id: undefined,
     answer: 'Hi',
     error: 'No credit.',
     retryable: false,

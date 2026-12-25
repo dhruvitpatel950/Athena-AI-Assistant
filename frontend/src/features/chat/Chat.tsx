@@ -1,5 +1,5 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { ChatError, type Message, streamChat } from '../../lib/chat'
+import { ChatError, getConversation, type Message, streamChat } from '../../lib/chat'
 import Crescent from '../../components/Crescent'
 import Icon from '../../components/Icon'
 import Answer from './Answer'
@@ -9,14 +9,35 @@ const answerRow = 'grid grid-cols-[18px_minmax(0,1fr)] gap-x-3'
 const roundButton =
   'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary text-background transition-colors hover:bg-blue-300 disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted'
 
-export default function Chat() {
+type Props = {
+  id: number | null // empty until Athena saves the first message
+  onStarted: (id: number) => void
+}
+
+export default function Chat({ id, onStarted }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
+  const [loading, setLoading] = useState(id !== null)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<ChatError | null>(null)
   const [request, setRequest] = useState<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const page = useRef<HTMLDivElement>(null)
   const followAnswer = useRef(true)
+  const questionSaved = useRef(true)
+
+  function load() {
+    if (id === null) return
+    setError(null)
+    getConversation(id).then(({ messages }) => {
+      setMessages(messages.filter((message) => message.content))
+      setLoading(false)
+      if (messages.at(-1)?.status === 'incomplete') {
+        setError(new ChatError('This answer is not complete.'))
+      }
+    }, setError)
+  }
+  // Only when the chat opens: a new chat gets its ID later, and already shows its messages.
+  useEffect(load, [])
 
   // Follow the answer, unless the user scrolled up to read.
   useEffect(() => {
@@ -26,7 +47,7 @@ export default function Chat() {
   // A new chat replaces this one, so stop an answer that nobody can see.
   useEffect(() => () => request?.abort(), [request])
 
-  async function ask(history: Message[]) {
+  async function ask(history: Message[], content: string | null) {
     const controller = new AbortController()
     let answer = ''
     followAnswer.current = true
@@ -35,7 +56,11 @@ export default function Chat() {
     setMessages(history)
     try {
       await streamChat(
-        history,
+        { conversation_id: id, content },
+        (startedId) => {
+          questionSaved.current = true
+          onStarted(startedId)
+        },
         (text) => {
           answer += text
           setMessages([...history, { role: 'assistant', content: answer }])
@@ -52,13 +77,15 @@ export default function Chat() {
   function send(event?: FormEvent) {
     event?.preventDefault()
     const content = draft.trim()
-    if (!content || request) return
+    if (!content || request || loading) return
     setDraft('')
-    ask([...messages, { role: 'user', content }])
+    questionSaved.current = false
+    ask([...messages, { role: 'user', content }], content)
   }
 
   function retry() {
-    ask(messages.slice(0, messages.findLastIndex((m) => m.role === 'user') + 1))
+    const history = messages.slice(0, messages.findLastIndex((m) => m.role === 'user') + 1)
+    ask(history, questionSaved.current ? null : history.at(-1)!.content)
   }
 
   function sendOnEnter(event: KeyboardEvent) {
@@ -69,7 +96,7 @@ export default function Chat() {
     }
   }
 
-  const empty = messages.length === 0
+  const empty = messages.length === 0 && !loading
   const waiting = request && messages.at(-1)?.role === 'user'
 
   return (
@@ -98,6 +125,12 @@ export default function Chat() {
           className="flex-1 overflow-y-auto py-8"
         >
           <div className={`${column} flex flex-col gap-8`}>
+            {loading && !error && (
+              <p role="status" className="text-soft">
+                Loading
+              </p>
+            )}
+
             {messages.map((message, index) =>
               message.role === 'user' ? (
                 <section key={index} className="max-w-[85%] self-end rounded-xl bg-surface px-4 py-3">
@@ -131,7 +164,7 @@ export default function Chat() {
               >
                 <p>{error.message}</p>
                 {error.retryable && (
-                  <button type="button" onClick={retry} className="button bg-surface">
+                  <button type="button" onClick={loading ? load : retry} className="button bg-surface">
                     Try again
                   </button>
                 )}
@@ -142,7 +175,7 @@ export default function Chat() {
       )}
 
       <p role="status" className="sr-only">
-        {request ? 'Athena is answering.' : !empty && !error && 'The answer is complete.'}
+        {request ? 'Athena is answering.' : !empty && !loading && !error && 'The answer is complete.'}
       </p>
 
       <form onSubmit={send} className={`${column} pb-4`}>
@@ -164,7 +197,7 @@ export default function Chat() {
               <Icon name="stop" />
             </button>
           ) : (
-            <button type="submit" disabled={!draft.trim()} aria-label="Send" title="Send" className={roundButton}>
+            <button type="submit" disabled={!draft.trim() || loading} aria-label="Send" title="Send" className={roundButton}>
               <Icon name="send" />
             </button>
           )}

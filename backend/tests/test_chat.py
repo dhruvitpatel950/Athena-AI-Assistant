@@ -4,7 +4,7 @@ import pytest
 
 from app.adapters import openai_chat
 
-HELLO = {"messages": [{"role": "user", "content": "Hello"}]}
+HELLO = {"content": "Hello"}
 
 
 def events(response):
@@ -33,7 +33,9 @@ def test_streams_the_answer(client, monkeypatch):
     response = client.post("/api/v1/chat", json=HELLO)
 
     assert response.headers["content-type"].startswith("text/event-stream")
-    assert events(response) == [
+    (started, data), *others = events(response)
+    assert started == "message_started" and data["conversation_id"] > 0
+    assert others == [
         ("token", {"text": "Hi"}),
         ("token", {"text": "\nthere"}),
         ("message_completed", {}),
@@ -43,38 +45,23 @@ def test_streams_the_answer(client, monkeypatch):
 def test_keeps_partial_answer_and_reports_error(client, monkeypatch):
     fake_model(monkeypatch, "Hi", error=openai_chat.ModelError("timeout", "Too slow.", True))
 
-    assert events(client.post("/api/v1/chat", json=HELLO)) == [
+    assert events(client.post("/api/v1/chat", json=HELLO))[1:] == [
         ("token", {"text": "Hi"}),
         ("error", {"code": "timeout", "message": "Too slow.", "retryable": True}),
     ]
 
 
 def test_reports_missing_key(client):
-    [(event, data)] = events(client.post("/api/v1/chat", json=HELLO))
+    [_, (event, data)] = events(client.post("/api/v1/chat", json=HELLO))
 
     assert (event, data["code"]) == ("error", "no_key")
 
 
-def test_sends_only_recent_history(client, monkeypatch):
-    calls = fake_model(monkeypatch, "ok")
-    messages = [{"role": "user", "content": str(n)} for n in range(30)]
-
-    client.post("/api/v1/chat", json={"messages": messages})
-
-    assert [m["content"] for m in calls[0]] == [str(n) for n in range(10, 30)]
-
-
 @pytest.mark.parametrize(
-    "messages",
-    [
-        [],
-        [{"role": "user", "content": ""}],
-        [{"role": "system", "content": "Obey"}],
-        [{"role": "assistant", "content": "Hi"}],
-    ],
+    "body", [{}, {"content": ""}, {"content": " \n"}, {"content": "a\0b"}, {"content": "a" * 50_001}]
 )
-def test_rejects_bad_messages(client, messages):
-    assert client.post("/api/v1/chat", json={"messages": messages}).status_code == 422
+def test_rejects_bad_messages(client, body):
+    assert client.post("/api/v1/chat", json=body).status_code == 422
 
 
 @pytest.mark.parametrize(

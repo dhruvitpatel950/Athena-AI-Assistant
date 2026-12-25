@@ -11,7 +11,7 @@
 | **What this is** | The single reference for Athena's purpose, philosophy, identity, architecture, and build plan |
 | **Version** | 3.1, 25 December 2026 |
 | **Combines** | `ATHENA_VISION.md`, `ATHENA_BLUEPRINT.md`, `ATHENA_CLAUDE_CODE_HANDOFF.md`, and the brand identity pack |
-| **Stage** | Phases 0 and 1 are built. Phase 2 has started: PostgreSQL and the cost dashboard are built |
+| **Stage** | Phases 0 and 1 are built. Phase 2 has started: PostgreSQL, the cost dashboard, and saved conversations are built |
 | **First target** | Web app on a local Ubuntu machine, run with Docker Compose |
 
 **How to read the labels**
@@ -579,6 +579,8 @@ users
 | `chunks` | `id`, `document_id`, `chunk_index`, `page_numbers`, `text` |
 | `model_calls` | `id`, `created_at`, `model`, `input_tokens`, `cached_tokens`, `cache_write_tokens`, `output_tokens`, `paid_usd`, `full_price_usd` |
 
+**Messages now:** `document_scope`, `sources`, and `model_metadata` are added when a phase needs them. The status is `complete` or `incomplete`. Athena saves the question and an empty, incomplete answer before it calls the model.
+
 **Document statuses:** `uploaded`, `processing`, `ready`, `failed`, `deleting`.
 
 **Constraints:** `(user_id, checksum)` is unique in `documents`. `(document_id, chunk_index)` is unique in `chunks`. Deleting a document row also deletes its chunks (`ON DELETE CASCADE`).
@@ -587,7 +589,7 @@ users
 
 **PostgreSQL decides what a search can return.** Qdrant filters by user and documents, and gives chunk IDs. Athena then loads those chunks from PostgreSQL, and keeps only chunks whose document belongs to the user and is `ready`. An old point left in Qdrant can therefore never show deleted text.
 
-**Each request to a paid model** must have a row in `model_calls`, saved before the request starts. This also applies to embeddings and summaries. The table has no owner until `users` exists.
+**Each request to a paid model** must have a row in `model_calls`, saved before the request starts. This also applies to embeddings and summaries. The table has no owner yet. Add one before Athena has a second user.
 
 Even with one user, every record has an owner. Adding ownership later would mean touching every query.
 
@@ -605,11 +607,10 @@ Every step can be repeated safely, and unfinished deletions resume at startup. T
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/health` | Health check |
-| `POST` | `/api/v1/conversations` | Create a conversation |
 | `GET` | `/api/v1/conversations` | List conversations |
 | `GET` | `/api/v1/conversations/{id}` | Get one with its messages |
 | `DELETE` | `/api/v1/conversations/{id}` | Delete a conversation and its messages |
-| `POST` | `/api/v1/chat` | Send a message and stream the reply |
+| `POST` | `/api/v1/chat` | Send a message and stream the reply. Without a conversation ID, it creates a conversation |
 | `POST` | `/api/v1/documents` | Upload a PDF |
 | `GET` | `/api/v1/documents` | List documents |
 | `GET` | `/api/v1/documents/{id}` | Details and status |
@@ -618,7 +619,7 @@ Every step can be repeated safely, and unfinished deletions resume at startup. T
 | `GET` | `/api/v1/costs` | OpenAI cost in total and for each day |
 | `GET` | `/api/v1/settings` | Model in use, whether keys are configured, and what leaves the machine |
 
-A chat retry uses the saved message and its saved `document_scope`. It does not save the user message twice.
+A chat retry uses the saved message and its saved `document_scope`. It does not save the user message twice. It replaces the incomplete answer.
 
 **Stream events:** `message_started`, `status`, `tool_started`, `tool_completed`, `token`, `source`, `message_completed`, `error`.
 
@@ -778,6 +779,7 @@ athena/
 |-- .env.example
 |-- docs/
 |   |-- ATHENA_MASTER_BLUEPRINT.md
+|   |-- ATHENA_DEVELOPMENT_LOG.md
 |   |-- brand/                  logo images used by this document
 |   +-- decisions/              short architecture decision records
 |-- backend/
@@ -871,7 +873,7 @@ A prototype is allowed to be disposable. Production integration is not.
 1. Build Phase 2 only. Do not build a generic agent platform first.
 2. Choose an embedding provider before Phase 3, based on quality, cost, and privacy tests.
 3. Pick two or three real books now, because they become the evaluation set.
-4. Keep a short engineering log: what was built, what failed, what was learned, and why a decision was made.
+4. Keep the short [development log](ATHENA_DEVELOPMENT_LOG.md): what was built, what failed, what was learned, and why a decision was made.
 
 ## 20. First release checklist
 
@@ -1048,6 +1050,7 @@ Record each important choice in `docs/decisions/` with its context, alternatives
 13. Ask before destructive changes or changes to an agreed decision.
 14. Never claim something works unless it was run. Report the commands and results.
 15. Update this blueprint and relevant decision records when an agreed decision changes.
+16. After each finished piece of work, add a short entry to the [development log](ATHENA_DEVELOPMENT_LOG.md).
 
 ## 25. Glossary
 

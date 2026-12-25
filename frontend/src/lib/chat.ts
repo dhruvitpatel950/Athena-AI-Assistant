@@ -1,4 +1,8 @@
 export type Message = { role: 'user' | 'assistant'; content: string }
+export type ConversationSummary = { id: number; title: string }
+export type Conversation = ConversationSummary & {
+  messages: (Message & { status: 'complete' | 'incomplete' })[]
+}
 
 export class ChatError extends Error {
   retryable: boolean
@@ -9,9 +13,26 @@ export class ChatError extends Error {
   }
 }
 
-/** Send the conversation, and call onToken for each piece of the answer. */
+async function request(path: string, method = 'GET'): Promise<Response> {
+  const response = await fetch(`/api/v1/conversations${path}`, { method }).catch(() => null)
+  if (response?.status === 404) throw new ChatError('This chat does not exist.', false)
+  if (!response?.ok) throw new ChatError('Athena is not available. Check that it is running.')
+  return response
+}
+
+export const listConversations = async (): Promise<ConversationSummary[]> =>
+  (await request('')).json()
+export const getConversation = async (id: number): Promise<Conversation> =>
+  (await request(`/${id}`)).json()
+export const deleteConversation = (id: number) => request(`/${id}`, 'DELETE')
+
+/**
+ * Send a message, and call onToken for each piece of the answer.
+ * Without an ID, Athena starts a new conversation. Without content, it answers the last question again.
+ */
 export async function streamChat(
-  messages: Message[],
+  message: { conversation_id: number | null; content: string | null },
+  onStarted: (conversationId: number) => void,
   onToken: (text: string) => void,
   signal: AbortSignal,
 ): Promise<void> {
@@ -20,7 +41,7 @@ export async function streamChat(
     const response = await fetch('/api/v1/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify(message),
       signal,
     })
     if (!response.ok || !response.body) {
@@ -40,6 +61,7 @@ export async function streamChat(
         const data = block.match(/^data: (.*)$/m)?.[1]
         if (!event || !data) continue // a keep-alive comment
         const payload = JSON.parse(data)
+        if (event === 'message_started') onStarted(payload.conversation_id)
         if (event === 'token') onToken(payload.text)
         if (event === 'error') throw new ChatError(payload.message, payload.retryable)
         if (event === 'message_completed') completed = true
