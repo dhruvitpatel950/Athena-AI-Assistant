@@ -19,7 +19,7 @@ from app.core.config import settings
 
 metadata = MetaData()
 
-# One row for each request to a paid model. Empty tokens mean that OpenAI did not report them.
+# One row for each request to a paid model. Empty tokens mean that the provider did not report them.
 model_calls = Table(
     "model_calls",
     metadata,

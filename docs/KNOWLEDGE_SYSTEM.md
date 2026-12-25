@@ -242,7 +242,6 @@ If hybrid search does not help, remove the keyword search. That makes the system
 | Decision | Recommendation | Needed by |
 |---|---|---|
 | Evaluation books | Two or three real books, at least one without bookmarks | Start of Phase 3 |
-| Embedding provider | Decide local or hosted first. A hosted provider receives the full text | Phase 3 |
 | Summary model | The cheapest model that passes the 10 questions for R2 | R2 |
 
 **First step in Phase 3:** test chapter detection on the real books. The result can change this plan.

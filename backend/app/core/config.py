@@ -9,8 +9,10 @@ class Settings(BaseSettings):
         env_file=Path(__file__).parents[3] / ".env", extra="ignore"
     )
 
+    chat_model: str = "zai-org/GLM-5.3-Flash"
     openai_api_key: SecretStr = SecretStr("")
-    openai_model: str = "gpt-6-luna"
+    together_api_key: SecretStr = SecretStr("")
+    together_base_url: str = "https://api.together.ai/v1"
 
     postgres_host: str = "localhost"
     postgres_port: int = 5433

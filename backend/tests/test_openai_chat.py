@@ -6,9 +6,11 @@ import json
 import httpx2
 import pytest
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient
+from pydantic import SecretStr
 
 from app.adapters import openai_chat
 from app.adapters.openai_chat import ModelError, TokenUsage, stream_reply
+from app.core.config import settings
 
 
 def delta(text):
@@ -88,6 +90,10 @@ def test_unfinished_answer_is_an_error(last_event, expected):
         (401, None, "invalid_key"),
         (429, None, "rate_limit"),
         (429, {"message": "x", "code": "insufficient_quota"}, "no_credit"),
+        (429, {"message": "x", "code": "credit_balance_exhausted"}, "no_credit"),
+        (429, {"message": "x", "code": "project_spend_limit_exceeded"}, "no_credit"),
+        (429, {"message": "x", "code": "rate_limit_exceeded"}, "rate_limit"),
+        (402, None, "no_credit"),
         (404, None, "rejected"),
         (500, None, "unavailable"),
     ],
@@ -97,6 +103,39 @@ def test_explains_openai_errors(status, error, expected, caplog):
 
     assert code == expected
     assert "secret" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("model", "key", "host"),
+    [
+        ("gpt-6-luna", "openai-key", "api.openai.com"),
+        ("zai-org/GLM-5.3-Flash", "together-key", "api.together.ai"),
+    ],
+)
+def test_each_key_goes_only_to_its_own_provider(monkeypatch, model, key, host):
+    monkeypatch.setattr(settings, "chat_model", model)
+    monkeypatch.setattr(settings, "openai_api_key", SecretStr("openai-key"))
+    monkeypatch.setattr(settings, "together_api_key", SecretStr("together-key"))
+    monkeypatch.setattr(settings, "together_base_url", "https://api.together.ai/v1")
+    seen = []
+
+    def answer(request):
+        seen.append((request.url.host, request.headers["authorization"]))
+        return httpx2.Response(401, json={"error": {"message": "x"}})
+
+    def fake_client(**options):
+        http = DefaultAsyncHttpxClient(transport=httpx2.MockTransport(answer))
+        return AsyncOpenAI(**options, http_client=http)
+
+    async def run():
+        async for _ in stream_reply("", []):
+            pass
+
+    monkeypatch.setattr(openai_chat, "AsyncOpenAI", fake_client)
+    with pytest.raises(ModelError):
+        asyncio.run(run())
+
+    assert seen == [(host, f"Bearer {key}")]
 
 
 def test_stops_at_the_time_limit(monkeypatch):

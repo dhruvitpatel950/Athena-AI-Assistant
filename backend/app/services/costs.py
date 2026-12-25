@@ -6,32 +6,34 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters import database
 from app.adapters.database import model_calls
-from app.adapters.openai_chat import TokenUsage
+from app.adapters.openai_chat import TokenUsage, on_together
 
 logger = logging.getLogger(__name__)
 
 # US dollars for 1M tokens: input, cached input, output. Standard prices, checked 25 December 2026:
 # https://developers.openai.com/api/docs/pricing
+# https://docs.together.ai/docs/serverless/models
 PRICES = {
     "gpt-6-luna": (Decimal("0.10"), Decimal("0.01"), Decimal("0.50")),
     "gpt-6.1-terra": (Decimal("1.00"), Decimal("0.05"), Decimal("5.00")),
     "gpt-6.2-sol": (Decimal("2.00"), Decimal("0.10"), Decimal("10.00")),
     "gpt-6.3-astra": (Decimal("8.00"), Decimal("0.40"), Decimal("40.00")),
+    "zai-org/GLM-5.3-Flash": (Decimal("0.15"), Decimal("0.03"), Decimal("0.50")),
 }
 CACHE_WRITE_RATE = Decimal("1.25")  # compared with normal input, for the default 30 minutes
-LONG_INPUT_TOKENS = 272_000  # above this, the full request costs more
+LONG_INPUT_TOKENS = 272_000  # above this, the full request costs more at OpenAI
 LONG_INPUT_RATE = 2
 LONG_OUTPUT_RATE = Decimal("1.5")
 MILLION = 1_000_000
 
 
 def price(model: str, usage: TokenUsage) -> tuple[Decimal | None, Decimal | None]:
-    """Return the cost with caching (what OpenAI charges), and the cost without caching."""
+    """Return the cost with caching (what the provider charges), and the cost without caching."""
     if model not in PRICES:
         logger.warning("no price for model=%s", model)
         return None, None
     input_price, cached_price, output_price = PRICES[model]
-    if usage.input_tokens > LONG_INPUT_TOKENS:
+    if usage.input_tokens > LONG_INPUT_TOKENS and not on_together(model):
         input_price *= LONG_INPUT_RATE
         cached_price *= LONG_INPUT_RATE
         output_price *= LONG_OUTPUT_RATE
@@ -64,7 +66,7 @@ async def finish(call_id: int, model: str, usage: TokenUsage) -> None:
 
 
 async def discard(call_id: int) -> None:
-    """Remove a call that OpenAI did not charge for."""
+    """Remove a call that the provider did not charge for."""
     await _change(delete(model_calls).where(model_calls.c.id == call_id))
 
 
@@ -78,7 +80,7 @@ async def _change(statement) -> None:
 
 
 async def report() -> dict:
-    """Return the total and one row for each day, newest first. Days are in UTC, as at OpenAI."""
+    """Return the total and one row for each day, newest first. Days are in UTC, as at the providers."""
     day = cast(func.timezone("UTC", model_calls.c.created_at), Date).label("day")
     columns = ("input_tokens", "cached_tokens", "output_tokens", "paid_usd", "full_price_usd")
     amounts = (

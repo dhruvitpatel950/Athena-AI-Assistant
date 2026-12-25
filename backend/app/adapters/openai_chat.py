@@ -14,8 +14,19 @@ TIME_LIMIT_SECONDS = 120
 # Reasoning tokens count too, so this is larger than the longest visible answer.
 MAX_OUTPUT_TOKENS = 8000
 
-# OpenAI rejects these requests before the model runs, so they cost nothing.
+# The provider rejects these requests before the model runs, so they cost nothing.
 NOT_CHARGED = {"no_key", "invalid_key", "no_credit", "rate_limit", "rejected"}
+
+# OpenAI sends these with status 429, the same as a normal rate limit. Waiting does not help.
+BILLING_CODES = {
+    "insufficient_quota",
+    "billing_not_active",
+    "credit_balance_exhausted",
+    "api_key_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "organization_spend_limit_exceeded",
+    "organization_usage_limit_exceeded",
+}
 
 
 @dataclass
@@ -34,20 +45,30 @@ class ModelError(Exception):
         self.retryable = retryable
 
 
-def _explain(error: openai.APIError) -> ModelError:
+def on_together(model: str) -> bool:
+    """Together AI names look like "company/model". OpenAI names have no slash."""
+    return "/" in model
+
+
+def _explain(error: openai.APIError, provider: str, key_name: str) -> ModelError:
     if isinstance(error, openai.AuthenticationError):
         return ModelError(
-            "invalid_key", "OpenAI rejected the API key. Check OPENAI_API_KEY in .env.", False
+            "invalid_key", f"{provider} rejected the API key. Check {key_name} in .env.", False
         )
-    if error.code == "insufficient_quota":
-        return ModelError("no_credit", "Your OpenAI account has no credit left.", False)
+    # Together AI uses status 402.
+    if error.code in BILLING_CODES or getattr(error, "status_code", None) == 402:
+        return ModelError(
+            "no_credit",
+            f"Your {provider} account has no credit left or reached a limit. Check its billing page.",
+            False,
+        )
     if isinstance(error, openai.RateLimitError):
-        return ModelError("rate_limit", "OpenAI is limiting requests. Wait, then try again.", True)
+        return ModelError("rate_limit", f"{provider} is limiting requests. Wait, then try again.", True)
     if isinstance(error, openai.APIStatusError) and error.status_code < 500:
         return ModelError(
-            "rejected", "OpenAI rejected the request. Check OPENAI_MODEL in .env.", False
+            "rejected", f"{provider} rejected the request. Check CHAT_MODEL in .env.", False
         )
-    return ModelError("unavailable", "OpenAI is not available. Try again.", True)
+    return ModelError("unavailable", f"{provider} is not available. Try again.", True)
 
 
 async def stream_reply(
@@ -57,16 +78,23 @@ async def stream_reply(
 
     Raise ModelError if the answer cannot be completed.
     """
-    api_key = settings.openai_api_key.get_secret_value()
+    model = settings.chat_model
+    if on_together(model):
+        provider, key_name = "Together AI", "TOGETHER_API_KEY"
+        secret, base_url = settings.together_api_key, settings.together_base_url
+    else:
+        provider, key_name = "OpenAI", "OPENAI_API_KEY"
+        secret, base_url = settings.openai_api_key, None
+    api_key = secret.get_secret_value()
     if not client and not api_key:
-        raise ModelError("no_key", "No API key is set. Add OPENAI_API_KEY to .env.", False)
+        raise ModelError("no_key", f"No API key is set. Add {key_name} to .env.", False)
 
     deadline = asyncio.get_running_loop().time() + TIME_LIMIT_SECONDS
     try:
-        async with client or AsyncOpenAI(api_key=api_key) as client:
+        async with client or AsyncOpenAI(api_key=api_key, base_url=base_url) as client:
             async with asyncio.timeout_at(deadline):
                 stream = await client.responses.create(
-                    model=settings.openai_model,
+                    model=model,
                     instructions=instructions,
                     input=messages,
                     reasoning={"effort": "low"},
@@ -103,7 +131,9 @@ async def stream_reply(
                             return
                         raise ModelError("incomplete", "The answer stopped before the end.", True)
                     elif event.type in ("response.failed", "error"):
-                        raise ModelError("unavailable", "OpenAI could not answer. Try again.", True)
+                        raise ModelError(
+                            "unavailable", f"{provider} could not answer. Try again.", True
+                        )
     except TimeoutError:
         raise ModelError("timeout", "The answer took too long. Try again.", True) from None
     except openai.APIError as error:
@@ -114,4 +144,4 @@ async def stream_reply(
             error.code,
             getattr(error, "request_id", None),
         )
-        raise _explain(error) from None
+        raise _explain(error, provider, key_name) from None

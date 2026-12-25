@@ -616,7 +616,7 @@ Every step can be repeated safely, and unfinished deletions resume at startup. T
 | `GET` | `/api/v1/documents/{id}` | Details and status |
 | `DELETE` | `/api/v1/documents/{id}` | Delete a document and its index data |
 | `POST` | `/api/v1/documents/{id}/retry` | Process a failed document again and reset `attempt_count` |
-| `GET` | `/api/v1/costs` | OpenAI cost in total and for each day |
+| `GET` | `/api/v1/costs` | AI model cost in total and for each day |
 | `GET` | `/api/v1/settings` | Model in use, whether keys are configured, and what leaves the machine |
 
 A chat retry uses the saved message and its saved `document_scope`. It does not save the user message twice. It replaces the incomplete answer.
@@ -642,7 +642,7 @@ The excerpt is sent with the live answer and is not saved with the message. Even
 |---|---|
 | **Chat** | Conversation list with delete, message box, streaming, safe Markdown and code, source cards, document scope, retry |
 | **Library** | Upload, status, file details, failure reason, retry, delete with confirmation |
-| **Costs** | At `/dashboard`: OpenAI cost since the first saved call, with caching and at full price |
+| **Costs** | At `/dashboard`: AI model cost since the first saved call, with caching and at full price |
 | **Settings** | Model in use, whether keys are configured, what leaves the machine. Read-only. Keys are never shown |
 
 ```text
@@ -707,7 +707,7 @@ Read-only tools are not enough. Injected text can make the model write an image 
 
 ### What leaves the machine
 
-Self-hosted does not automatically mean private. With a hosted model, your questions and retrieved passages go to that provider. With hosted embeddings, **the full text of every document does**. Settings should state this clearly.
+Self-hosted does not automatically mean private. With a hosted model, your questions and retrieved passages go to that provider (now Together AI). Athena uses hosted embeddings from OpenAI, so **the full text of every document goes to OpenAI**. Settings should state this clearly.
 
 ### Approval rules
 
@@ -754,8 +754,8 @@ Docker Compose project: athena
 | Vector search | Qdrant | Agreed |
 | Object storage | RustFS, through the standard S3 API | Agreed |
 | PDF extraction | PyMuPDF | Proposed, see the license note |
-| Chat model | OpenAI Responses API, behind a small adapter | Agreed for now, replaceable |
-| Embeddings | Small adapter, provider not chosen | Adapter agreed, provider open |
+| Chat model | `zai-org/GLM-5.3-Flash` from Together AI, through the Responses API and a small adapter. `CHAT_MODEL` can switch back to OpenAI `gpt-6-luna` | Agreed for now, replaceable |
+| Embeddings | OpenAI `text-embedding-3-small` (1,536 dimensions), behind a small adapter | Agreed, replaceable |
 | Background jobs | Celery and Redis | When triggered |
 | Workflows | LangGraph | When triggered |
 | Runtime | Docker Compose on Ubuntu | Agreed |
@@ -871,7 +871,7 @@ A prototype is allowed to be disposable. Production integration is not.
 ### Start here
 
 1. Build Phase 2 only. Do not build a generic agent platform first.
-2. Choose an embedding provider before Phase 3, based on quality, cost, and privacy tests.
+2. In Phase 3, check the search quality of `text-embedding-3-small` with the evaluation set before you index the whole library.
 3. Pick two or three real books now, because they become the evaluation set.
 4. Keep the short [development log](ATHENA_DEVELOPMENT_LOG.md): what was built, what failed, what was learned, and why a decision was made.
 
@@ -984,6 +984,7 @@ Keep experiments separate until the evidence supports adoption.
 - Shared abstractions are extracted only after multiple real capabilities demonstrate the need.
 - Model and embedding providers stay replaceable.
 - PostgreSQL is the database, Qdrant is the vector database, and RustFS is the object storage.
+- OpenAI `text-embedding-3-small` creates the embeddings. It is cheap and needs no extra service, but OpenAI receives the full text of every document.
 
 ### Where the earlier documents differed
 
@@ -1008,7 +1009,6 @@ These follow the coding handoff where it takes a position, because it calls itse
 |---|---|---|
 | Login | None while limited to this machine, with a built-in owner record | Before remote access |
 | One or many knowledge bases | One default, with the data model ready for more | Phase 2 |
-| Embedding provider | Decide local or hosted first, since hosted sends full document text out | Phase 3 |
 | Chunk size | Decide from the evaluation set | Phase 3 |
 
 Record each important choice in `docs/decisions/` with its context, alternatives, and consequences.

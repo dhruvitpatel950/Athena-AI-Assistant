@@ -24,6 +24,8 @@ HELLO = {"content": "Hello"}
         ("gpt-6.1-terra", TokenUsage(100_000, 50_000, 20_000, 10_000), "0.1075", "0.15"),
         ("gpt-6-luna", TokenUsage(272_000, 0, 0, 0), "0.0272", "0.0272"),
         ("gpt-6-luna", TokenUsage(300_000, 100_000, 0, 100_000), "0.117", "0.135"),
+        # Together AI has no extra price for long input.
+        ("zai-org/GLM-5.3-Flash", TokenUsage(300_000, 100_000, 0, 100_000), "0.083", "0.095"),
     ],
 )
 def test_price(model, usage, paid, full_price):

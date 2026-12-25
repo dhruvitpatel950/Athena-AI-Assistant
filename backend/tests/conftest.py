@@ -14,8 +14,10 @@ from app.main import app
 
 @pytest.fixture(autouse=True)
 def no_real_key(monkeypatch):
-    """Tests must never use the real key in .env."""
+    """Tests must never use the real keys or the model in .env."""
+    monkeypatch.setattr(settings, "chat_model", "gpt-6-luna")
     monkeypatch.setattr(settings, "openai_api_key", SecretStr(""))
+    monkeypatch.setattr(settings, "together_api_key", SecretStr(""))
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -16,7 +16,7 @@ async def answer(turn: conversations.Turn) -> AsyncIterator[str]:
 
     Raise ModelError if the answer cannot be completed.
     """
-    model = settings.openai_model
+    model = settings.chat_model
     # Save the call first, so no answer can cost money without a record.
     call_id = await costs.start(model)
     text = ""

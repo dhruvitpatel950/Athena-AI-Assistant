@@ -56,7 +56,7 @@ function Report({ total, days }: CostReport) {
   return (
     <>
       <p className="mt-2 text-soft">
-        What Athena has spent on OpenAI since {date.format(new Date(days.at(-1)!.day))}
+        What Athena has spent on AI models since {date.format(new Date(days.at(-1)!.day))}
       </p>
 
       <dl className="mt-8 flex flex-wrap items-baseline-last gap-x-14 gap-y-6 tabular-nums">
@@ -127,8 +127,8 @@ function Report({ total, days }: CostReport) {
       </div>
 
       <p className="mt-6 max-w-prose text-sm leading-6 text-muted">
-        Athena calculates these costs from the tokens that OpenAI reports and OpenAI's standard
-        prices. They are not your OpenAI bill, and they do not include tax.
+        Athena calculates these costs from the tokens that the AI provider reports and its standard
+        prices. They are not your bill, and they do not include tax.
       </p>
     </>
   )

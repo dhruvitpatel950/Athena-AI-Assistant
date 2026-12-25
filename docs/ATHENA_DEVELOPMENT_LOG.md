@@ -6,6 +6,27 @@ What was built, why, what failed, and what is still unverified. Git shows the co
 
 ---
 
+## 2026-12-25: Chat with GLM from Together AI
+
+- **Built:** `CHAT_MODEL` in `.env` selects the chat model. A name with a slash uses Together AI, and other names use OpenAI. Each provider has its own key.
+- **Decided:** use `zai-org/GLM-5.3-Flash` for now, and possibly go back to `gpt-6-luna` later. Embeddings stay with OpenAI.
+- **Fixed:** when OpenAI credit ran out or a spending limit was reached, Athena said "Wait, then try again". OpenAI has new error codes for this, and Athena now knows them.
+- **Learned:** Together AI supports the same Responses API, so the OpenAI SDK and most of the code did not change.
+- **Known limit:** Together AI often gives only 2 or 3 weeks of notice before it removes a model.
+
+## 2026-12-25: Embedding model chosen
+
+- **Decided:** use OpenAI `text-embedding-3-small` in Phase 3. A book of 235,000 tokens costs about $0.005, and Athena needs no extra service.
+- **Decided against:** Together AI, because it has no pay-per-token embedding model. A local model keeps the text private, but this computer has no NVIDIA GPU.
+- **Known limit:** OpenAI receives the full text of every document.
+- **Not verified:** search quality on real books.
+
+## 2026-12-25: OpenAI learning notes
+
+- **Built:** [a note](notes/openai-sdk.md) about what the OpenAI API offers, from the official docs and the installed SDK.
+- **Learned:** the Assistants, Evals, and Videos APIs and self-serve fine-tuning are retired, but the SDK still contains code for them.
+- **Known limit:** prices and models change. The note shows the date when it was checked.
+
 ## 2026-12-25: Saved conversations
 
 - **Built:** chats are saved in PostgreSQL. The sidebar lists them, and you can open, continue, and delete them. Each chat has its own address, so a refresh keeps it.

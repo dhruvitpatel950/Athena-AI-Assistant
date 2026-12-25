@@ -112,8 +112,8 @@ export default function Chat({ id, onStarted }: Props) {
           />
           <h2 className="mt-6 font-display text-3xl font-medium">Ask Athena</h2>
           <p className="mt-3 max-w-lg leading-6 text-soft">
-            Athena runs on this machine and answers with OpenAI. It cannot read your documents or
-            search the web yet.
+            Athena runs on this machine and answers with an online AI model. It cannot read your
+            documents or search the web yet.
           </p>
         </div>
       ) : (
@@ -203,7 +203,7 @@ export default function Chat({ id, onStarted }: Props) {
           )}
         </div>
         <p className="mt-3 px-2 text-xs text-muted">
-          Your messages go to OpenAI. Athena can make mistakes.
+          Your messages go to an online AI provider. Athena can make mistakes.
         </p>
       </form>
     </main>

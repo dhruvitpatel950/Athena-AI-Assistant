@@ -10,7 +10,7 @@ Athena is a self-hosted personal AI assistant. The goal is one assistant for you
 
 ## Start Athena
 
-You need [Docker](https://docs.docker.com/engine/install/) with Docker Compose, and an [OpenAI API key](https://platform.openai.com/api-keys). OpenAI charges your account for each message.
+You need [Docker](https://docs.docker.com/engine/install/) with Docker Compose, and a [Together AI API key](https://api.together.ai/settings/projects/~current/api-keys). Together AI charges your account for each message.
 
 ```bash
 git clone https://github.com/dhruvitpatel950/Athena-AI-Assistant.git
@@ -20,7 +20,7 @@ cp .env.example .env
 
 Open `.env` and fill in two values:
 
-- `OPENAI_API_KEY`: your OpenAI key.
+- `TOGETHER_API_KEY`: your Together AI key.
 - `POSTGRES_PASSWORD`: a password for Athena's own database. Create one with `openssl rand -hex 24`.
 
 Then start Athena:
@@ -30,6 +30,8 @@ docker compose up -d --build --wait
 ```
 
 Open **http://localhost:8000** and ask a question. After you change `.env`, run the start command again.
+
+**To use OpenAI for chat:** set `CHAT_MODEL=gpt-6-luna` and `OPENAI_API_KEY` in `.env`.
 
 To stop Athena:
 
@@ -43,14 +45,17 @@ Do not add `-v` to this command. It deletes the database, with all saved chats a
 
 Open **Costs** in the sidebar, or go to **http://localhost:8000/dashboard**. It shows two amounts, in total and for each day:
 
-- **You paid:** the cost with OpenAI's caching prices.
+- **You paid:** the cost with the provider's caching prices.
 - **Full price:** the cost if caching did not exist.
 
-Athena calculates both from the tokens that OpenAI reports for each answer. The prices are in `backend/app/services/costs.py`. Update them when OpenAI changes its prices, and add a price before you use a new model.
+Athena calculates both from the tokens that the AI provider reports for each answer. The prices are in `backend/app/services/costs.py`. Update them when a provider changes its prices, and add a price before you use a new model.
 
 ## Privacy
 
-Your messages go to OpenAI. Athena asks OpenAI not to save the responses, but OpenAI can keep logs to detect abuse.
+Your messages go to the provider of your chat model:
+
+- **Together AI:** new accounts do not store messages. Check **Prompt storage** in your organization's privacy settings.
+- **OpenAI:** Athena asks OpenAI not to save the responses, but OpenAI can keep logs to detect abuse.
 
 Athena saves your chats in its database on your machine. They are not encrypted. When you delete a chat, Athena deletes its messages but keeps its costs.
 
@@ -110,7 +115,7 @@ Open **http://localhost:5173**. The page updates when you change the code.
 |---|---|---|
 | Web page | React, TypeScript, Tailwind CSS | |
 | Backend | Python, FastAPI | MCP Python SDK |
-| AI model | OpenAI | |
+| AI model | GLM-5.3 Flash from Together AI, or OpenAI | OpenAI embeddings |
 | Storage | PostgreSQL | Qdrant, RustFS |
 | Runtime | Docker Compose | |
 
@@ -127,3 +132,4 @@ Open **http://localhost:5173**. The page updates when you change the code.
 - [Master blueprint](docs/ATHENA_MASTER_BLUEPRINT.md): the goal, architecture, and build plan
 - [Knowledge system](docs/KNOWLEDGE_SYSTEM.md): how Athena will read documents and answer questions
 - [Development log](docs/ATHENA_DEVELOPMENT_LOG.md): what was built, why, and what failed
+- [OpenAI notes](docs/notes/openai-sdk.md): what the OpenAI API offers, for learning
