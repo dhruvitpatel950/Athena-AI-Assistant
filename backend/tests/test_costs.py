@@ -7,7 +7,7 @@ from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.adapters import database, openai_chat
-from app.adapters.database import model_calls
+from app.adapters.database import ModelCall
 from app.adapters.openai_chat import ModelError, TokenUsage
 from app.services.costs import price
 
@@ -79,7 +79,7 @@ def test_unknown_cost_is_counted_only_if_openai_can_charge(client, monkeypatch, 
 
 def test_groups_by_utc_day_newest_first(client, db):
     for created_at in ("2026-12-24T23:59Z", "2026-12-25T00:01Z", "2026-12-25T05:00+05:30"):
-        db.execute(insert(model_calls).values(
+        db.execute(insert(ModelCall).values(
             model="m", created_at=text(f"'{created_at}'"), paid_usd=1, full_price_usd=2
         ))
 
@@ -99,7 +99,7 @@ def test_does_not_ask_openai_when_the_cost_cannot_be_saved(client, monkeypatch, 
 
     assert "no_database" in answer and "event: token" not in answer
     assert client.get("/api/v1/costs").status_code == 503
-    assert db.scalar(select(model_calls.c.id)) is None
+    assert db.scalar(select(ModelCall.id)) is None
 
 
 def test_migrations_match_the_tables():

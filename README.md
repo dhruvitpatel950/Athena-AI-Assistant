@@ -6,7 +6,7 @@
 
 Athena is a self-hosted personal AI assistant. The goal is one assistant for your documents, research, learning, coding, and daily tasks, running on your own machine.
 
-**Status: early development.** You can chat with Athena in the browser, open your saved chats, and see what it costs. It cannot read documents yet.
+**Status: early development.** You can chat with Athena in the browser, open your saved chats, save PDFs, and see what it costs. It cannot read the PDFs yet.
 
 ## Start Athena
 
@@ -18,10 +18,11 @@ cd Athena-AI-Assistant
 cp .env.example .env
 ```
 
-Open `.env` and fill in two values:
+Open `.env` and fill in three values:
 
 - `TOGETHER_API_KEY`: your Together AI key.
 - `POSTGRES_PASSWORD`: a password for Athena's own database. Create one with `openssl rand -hex 24`.
+- `RUSTFS_SECRET_KEY`: a password for Athena's file storage. Create another one in the same way.
 
 Then start Athena:
 
@@ -39,7 +40,11 @@ To stop Athena:
 docker compose down
 ```
 
-Do not add `-v` to this command. It deletes the database, with all saved chats and costs.
+Do not add `-v` to this command. It deletes all saved chats, costs, and PDFs.
+
+## Save PDFs
+
+Open **Library** in the sidebar and choose **Upload PDF**. A file can have up to 100 MB. If you upload the same file again, Athena keeps only one copy.
 
 ## See the cost
 
@@ -59,6 +64,8 @@ Your messages go to the provider of your chat model:
 
 Athena saves your chats in its database on your machine. They are not encrypted. When you delete a chat, Athena deletes its messages but keeps its costs.
 
+Your PDFs also stay on your machine, and they are not encrypted. Later, when Athena can search them, their full text will go to OpenAI.
+
 > [!WARNING]
 > Athena has no login. Docker makes it available only on your own machine. Do not open port 8000 to a network or the internet.
 
@@ -66,10 +73,10 @@ Athena saves your chats in its database on your machine. They are not encrypted.
 
 You need Python 3.11 or newer, and Node.js 22.18 or newer. Create `.env` as shown above. Stop the Docker version first, because both use port 8000.
 
-**Database:** start it with a port that only your machine can reach. The tests need it too, but they use their own empty database.
+**Database and file storage:** start them with ports that only your machine can reach. The tests need them too, but they use their own database and file folder (bucket).
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres rustfs
 ```
 
 **Terminal 1: backend**
@@ -103,7 +110,7 @@ Open **http://localhost:5173**. The page updates when you change the code.
 
 - [x] **Phase 0:** backend, web page, and Docker
 - [x] **Phase 1:** chat with an AI model
-- [ ] **Phase 2:** saved conversations (done) and PDF upload
+- [x] **Phase 2:** saved conversations and PDF upload
 - [ ] **Phase 3:** search in your documents
 - [ ] **Phase 4:** one MCP server for Athena's tools
 - [ ] **Phase 5:** answers from your books, with page numbers
@@ -116,7 +123,7 @@ Open **http://localhost:5173**. The page updates when you change the code.
 | Web page | React, TypeScript, Tailwind CSS | |
 | Backend | Python, FastAPI | MCP Python SDK |
 | AI model | GLM-5.3 Flash from Together AI, or OpenAI | OpenAI embeddings |
-| Storage | PostgreSQL | Qdrant, RustFS |
+| Storage | PostgreSQL, RustFS | Qdrant |
 | Runtime | Docker Compose | |
 
 ## Project folders
@@ -133,3 +140,6 @@ Open **http://localhost:5173**. The page updates when you change the code.
 - [Knowledge system](docs/KNOWLEDGE_SYSTEM.md): how Athena will read documents and answer questions
 - [Development log](docs/ATHENA_DEVELOPMENT_LOG.md): what was built, why, and what failed
 - [OpenAI notes](docs/notes/openai-sdk.md): what the OpenAI API offers, for learning
+- [FastAPI notes](docs/notes/fastapi.md): how to build an API, for learning
+- [Pydantic notes](docs/notes/pydantic.md): how to check data, for learning
+- [SQLModel notes](docs/notes/sqlmodel.md): how to use the database from Python, for learning

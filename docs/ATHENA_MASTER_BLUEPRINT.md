@@ -11,7 +11,7 @@
 | **What this is** | The single reference for Athena's purpose, philosophy, identity, architecture, and build plan |
 | **Version** | 3.1, 25 December 2026 |
 | **Combines** | `ATHENA_VISION.md`, `ATHENA_BLUEPRINT.md`, `ATHENA_CLAUDE_CODE_HANDOFF.md`, and the brand identity pack |
-| **Stage** | Phases 0 and 1 are built. Phase 2 has started: PostgreSQL, the cost dashboard, and saved conversations are built |
+| **Stage** | Phases 0, 1, and 2 are built. Phase 3 is next |
 | **First target** | Web app on a local Ubuntu machine, run with Docker Compose |
 
 **How to read the labels**
@@ -581,6 +581,8 @@ users
 
 **Messages now:** `document_scope`, `sources`, and `model_metadata` are added when a phase needs them. The status is `complete` or `incomplete`. Athena saves the question and an empty, incomplete answer before it calls the model.
 
+**Documents now:** `id`, `user_id`, `original_filename`, `storage_key`, `checksum`, `file_size`, and `created_at`. Phase 3 adds the other fields, `knowledge_bases`, and the statuses, because nothing uses them before that. A document from Phase 2 then starts as `uploaded`.
+
 **Document statuses:** `uploaded`, `processing`, `ready`, `failed`, `deleting`.
 
 **Constraints:** `(user_id, checksum)` is unique in `documents`. `(document_id, chunk_index)` is unique in `chunks`. Deleting a document row also deletes its chunks (`ON DELETE CASCADE`).
@@ -594,6 +596,8 @@ users
 Even with one user, every record has an owner. Adding ownership later would mean touching every query.
 
 ### Deleting a document
+
+Now, Athena deletes the PDF first and then the record. If the file storage is down, nothing changes and you can try again. The full process below starts with Phase 3.
 
 1. Set the status to `deleting`. Search excludes it immediately.
 2. Delete its Qdrant points.
@@ -613,9 +617,9 @@ Every step can be repeated safely, and unfinished deletions resume at startup. T
 | `POST` | `/api/v1/chat` | Send a message and stream the reply. Without a conversation ID, it creates a conversation |
 | `POST` | `/api/v1/documents` | Upload a PDF |
 | `GET` | `/api/v1/documents` | List documents |
-| `GET` | `/api/v1/documents/{id}` | Details and status |
+| `GET` | `/api/v1/documents/{id}` | Details and status (Phase 3) |
 | `DELETE` | `/api/v1/documents/{id}` | Delete a document and its index data |
-| `POST` | `/api/v1/documents/{id}/retry` | Process a failed document again and reset `attempt_count` |
+| `POST` | `/api/v1/documents/{id}/retry` | Process a failed document again and reset `attempt_count` (Phase 3) |
 | `GET` | `/api/v1/costs` | AI model cost in total and for each day |
 | `GET` | `/api/v1/settings` | Model in use, whether keys are configured, and what leaves the machine |
 
@@ -673,7 +677,7 @@ The excerpt is sent with the live answer and is not saved with the message. Even
 
 ### Baseline for the first release
 
-- **Reachability.** Publish ports only on `127.0.0.1`. Do not publish the ports of PostgreSQL, Qdrant, or the RustFS S3 API. For development only, `docker-compose.dev.yml` publishes PostgreSQL on `127.0.0.1`. The RustFS web console is optional, and only on `127.0.0.1`.
+- **Reachability.** Publish ports only on `127.0.0.1`. Do not publish the ports of PostgreSQL, Qdrant, or the RustFS S3 API. For development only, `docker-compose.dev.yml` publishes PostgreSQL and RustFS on `127.0.0.1`. The RustFS web console is optional, and only on `127.0.0.1`.
 - **Browser protection.** Reject an unknown `Host`. Reject any `Origin` that is not Athena's own address. Allow the frontend dev server only in development. Without this, a malicious website could send requests to a local app that has no login.
 - **Safe rendering.** Treat model output as untrusted. Do not render raw HTML, and do not load remote images. Show the full address of a link, and open it only when the user clicks. Send a Content Security Policy that starts with `default-src 'self'`, so the browser blocks requests to other sites.
 - **Ownership.** Check it in the backend on every read, search, and delete.
@@ -751,6 +755,7 @@ Docker Compose project: athena
 | Backend | Python, FastAPI, Pydantic | Proposed |
 | Tools | Official MCP Python SDK | Proposed |
 | Database | PostgreSQL with migrations | Agreed |
+| Database code | SQLModel, with Alembic for migrations | Agreed |
 | Vector search | Qdrant | Agreed |
 | Object storage | RustFS, through the standard S3 API | Agreed |
 | PDF extraction | PyMuPDF | Proposed, see the license note |
@@ -833,7 +838,7 @@ Each phase leaves Athena runnable. Do not start one until the previous "done" co
 |---|---|---|
 | **0. Foundation** (built) | Repository, Compose, minimal FastAPI and React apps, health check, config, README, logo assets | One documented command opens a branded page that talks to the API |
 | **1. Chat** (built) | Chat screen, model adapter, streaming, safe rendering, error states | You can hold a conversation in the browser, and an answer cannot load a remote image |
-| **2. Data and documents** | PostgreSQL, RustFS, migrations, saved conversations, upload, list, delete, duplicate check | Chats and PDFs survive a restart, and deletion works |
+| **2. Data and documents** (built) | PostgreSQL, RustFS, migrations, saved conversations, upload, list, delete, duplicate check | Chats and PDFs survive a restart, and deletion works |
 | **3. RAG service** | Extraction process, chunking, embeddings, Qdrant, retrieval, evaluation set | Questions return relevant passages with correct pages, and a PDF that crashes extraction does not stop chat |
 | **4. MCP server** | One in-memory server, four read-only RAG tools, identity, structured errors | An MCP client can use the tools with no duplicated logic, and one user cannot read another user's documents |
 | **5. Orchestrator and RAG agent** | Routing, small registry, agent, grounded answers, citation checks, full evaluation | Web chat answers from a book with pages, and declines when evidence is missing |
@@ -870,7 +875,7 @@ A prototype is allowed to be disposable. Production integration is not.
 
 ### Start here
 
-1. Build Phase 2 only. Do not build a generic agent platform first.
+1. Build Phase 3 only. Do not build a generic agent platform first.
 2. In Phase 3, check the search quality of `text-embedding-3-small` with the evaluation set before you index the whole library.
 3. Pick two or three real books now, because they become the evaluation set.
 4. Keep the short [development log](ATHENA_DEVELOPMENT_LOG.md): what was built, what failed, what was learned, and why a decision was made.
@@ -1008,7 +1013,7 @@ These follow the coding handoff where it takes a position, because it calls itse
 | Decision | Recommendation | Needed by |
 |---|---|---|
 | Login | None while limited to this machine, with a built-in owner record | Before remote access |
-| One or many knowledge bases | One default, with the data model ready for more | Phase 2 |
+| One or many knowledge bases | One default, with the data model ready for more | Phase 3 |
 | Chunk size | Decide from the evaluation set | Phase 3 |
 
 Record each important choice in `docs/decisions/` with its context, alternatives, and consequences.

@@ -10,9 +10,14 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Add POSTGRES_PASSWORD to .env, see .env.example}
+      RUSTFS_URL: http://rustfs:9000
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Add RUSTFS_SECRET_KEY to .env, see .env.example}
     depends_on:
       postgres:
         condition: service_healthy
+      # Not "healthy": chat must also work when the file storage does not.
+      rustfs:
+        condition: service_started
     ports:
       # Athena has no login, so only this machine can reach it.
       - "127.0.0.1:8000:8000"
@@ -38,5 +43,22 @@ services:
       start_period: 30s
       start_interval: 1s
 
+  # The uploaded PDFs. No ports here: only Athena can reach the files.
+  rustfs:
+    image: rustfs/rustfs:1.1.0
+    environment:
+      RUSTFS_ACCESS_KEY: athena
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Add RUSTFS_SECRET_KEY to .env, see .env.example}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
 volumes:
   postgres-data:
+  rustfs-data:

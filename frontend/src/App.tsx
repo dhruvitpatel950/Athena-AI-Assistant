@@ -2,14 +2,19 @@ import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import Icon from './components/Icon'
 import Chat from './features/chat/Chat'
 import Dashboard from './features/dashboard/Dashboard'
+import Library from './features/library/Library'
 import { type ChatError, type ConversationSummary, deleteConversation, listConversations } from './lib/chat'
 
-const isDashboard = () => /^\/dashboard\/?$/.test(location.pathname)
+type Screen = 'chat' | 'library' | 'dashboard'
+
+const titles = { chat: 'Athena', library: 'Library | Athena', dashboard: 'Costs | Athena' }
+const currentScreen = () =>
+  (location.pathname.match(/^\/(library|dashboard)\/?$/)?.[1] ?? 'chat') as Screen
 const chatId = () => Number(location.pathname.match(/^\/chat\/(\d+)\/?$/)?.[1]) || null
 const chatPath = (id: number | null) => (id ? `/chat/${id}` : '/')
 
 export default function App() {
-  const [dashboard, setDashboard] = useState(isDashboard)
+  const [screen, setScreen] = useState(currentScreen)
   // A new number opens the chat again. The ID alone cannot do that: a new chat gets it later.
   const [chat, setChat] = useState(() => ({ number: 0, id: chatId() }))
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
@@ -28,8 +33,8 @@ export default function App() {
   useEffect(loadList, [])
 
   function update() {
-    setDashboard(isDashboard())
-    if (isDashboard()) return
+    setScreen(currentScreen())
+    if (currentScreen() !== 'chat') return
     const id = chatId()
     setChat((chat) => (chat.id === id ? chat : { number: chat.number + 1, id }))
   }
@@ -51,7 +56,7 @@ export default function App() {
   }
 
   function started(id: number) {
-    if (!isDashboard()) history.replaceState(null, '', chatPath(id))
+    if (currentScreen() === 'chat') history.replaceState(null, '', chatPath(id))
     setChat((chat) => ({ ...chat, id }))
     loadList()
   }
@@ -85,7 +90,7 @@ export default function App() {
 
   return (
     <div className="flex h-dvh flex-col bg-background text-ink md:flex-row">
-      <title>{dashboard ? 'Costs | Athena' : 'Athena'}</title>
+      <title>{titles[screen]}</title>
 
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-deep px-3 md:h-auto md:w-60 md:flex-col md:items-stretch md:gap-6 md:border-r md:border-b-0 md:py-4">
         <div className="flex items-center gap-2.5 md:px-2">
@@ -104,12 +109,17 @@ export default function App() {
           <span className="max-md:sr-only">New chat</span>
         </button>
 
-        <nav aria-label="Screens" className="flex gap-0.5 md:flex-col">
-          <a {...link(chatPath(chat.id), !dashboard)}>
+        {/* A phone has no space for the icons. */}
+        <nav aria-label="Screens" className="flex gap-0.5 max-md:*:px-2 max-md:[&_svg]:hidden md:flex-col">
+          <a {...link(chatPath(chat.id), screen === 'chat')}>
             <Icon name="chat" />
             Chat
           </a>
-          <a {...link('/dashboard', dashboard)}>
+          <a {...link('/library', screen === 'library')}>
+            <Icon name="library" />
+            Library
+          </a>
+          <a {...link('/dashboard', screen === 'dashboard')}>
             <Icon name="costs" />
             Costs
           </a>
@@ -143,7 +153,7 @@ export default function App() {
             <ul className="flex flex-col gap-0.5">
               {conversations.map((conversation) => (
                 <li key={conversation.id} className="group relative">
-                  <a {...link(chatPath(conversation.id), !dashboard && conversation.id === chat.id)}>
+                  <a {...link(chatPath(conversation.id), screen === 'chat' && conversation.id === chat.id)}>
                     <span className="truncate pr-6">{conversation.title}</span>
                   </a>
                   <button
@@ -164,12 +174,12 @@ export default function App() {
 
       <div className="relative min-h-0 min-w-0 flex-1">
         {/* The chat stays in the page, so its messages and scroll position are not lost. */}
-        <div className={`absolute inset-0 ${dashboard ? 'invisible' : ''}`}>
+        <div className={`absolute inset-0 ${screen === 'chat' ? '' : 'invisible'}`}>
           <Chat key={chat.number} id={chat.id} onStarted={started} />
         </div>
-        {dashboard && (
+        {screen !== 'chat' && (
           <div className="absolute inset-0 overflow-y-auto">
-            <Dashboard />
+            {screen === 'library' ? <Library /> : <Dashboard />}
           </div>
         )}
       </div>

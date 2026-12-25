@@ -1,11 +1,11 @@
 import logging
 from decimal import Decimal
 
-from sqlalchemy import Date, cast, delete, func, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
+from sqlmodel import Date, cast, delete, func, select, update
 
 from app.adapters import database
-from app.adapters.database import model_calls
+from app.adapters.database import ModelCall
 from app.adapters.openai_chat import TokenUsage, on_together
 
 logger = logging.getLogger(__name__)
@@ -50,30 +50,32 @@ def price(model: str, usage: TokenUsage) -> tuple[Decimal | None, Decimal | None
 
 
 async def start(model: str) -> int:
-    async with database.engine.begin() as connection:
-        return await connection.scalar(
-            insert(model_calls).values(model=model).returning(model_calls.c.id)
-        )
+    call = ModelCall(model=model)
+    async with database.session() as session:
+        session.add(call)
+        await session.commit()
+    return call.id
 
 
 async def finish(call_id: int, model: str, usage: TokenUsage) -> None:
     paid, full_price = price(model, usage)
     await _change(
-        update(model_calls)
-        .where(model_calls.c.id == call_id)
+        update(ModelCall)
+        .where(ModelCall.id == call_id)
         .values(**vars(usage), paid_usd=paid, full_price_usd=full_price)
     )
 
 
 async def discard(call_id: int) -> None:
     """Remove a call that the provider did not charge for."""
-    await _change(delete(model_calls).where(model_calls.c.id == call_id))
+    await _change(delete(ModelCall).where(ModelCall.id == call_id))
 
 
 async def _change(statement) -> None:
     try:
-        async with database.engine.begin() as connection:
-            await connection.execute(statement)
+        async with database.session() as session:
+            await session.exec(statement)
+            await session.commit()
     except SQLAlchemyError as error:
         # The user already has the answer. The call stays in the list with an unknown cost.
         logger.error("cost not saved error=%s", type(error).__name__)
@@ -81,14 +83,14 @@ async def _change(statement) -> None:
 
 async def report() -> dict:
     """Return the total and one row for each day, newest first. Days are in UTC, as at the providers."""
-    day = cast(func.timezone("UTC", model_calls.c.created_at), Date).label("day")
+    day = cast(func.timezone("UTC", ModelCall.created_at), Date).label("day")
     columns = ("input_tokens", "cached_tokens", "output_tokens", "paid_usd", "full_price_usd")
     amounts = (
         func.count().label("calls"),
-        func.count().filter(model_calls.c.paid_usd.is_(None)).label("unknown_calls"),
-        *(func.coalesce(func.sum(model_calls.c[name]), 0).label(name) for name in columns),
+        func.count().filter(ModelCall.paid_usd.is_(None)).label("unknown_calls"),
+        *(func.coalesce(func.sum(getattr(ModelCall, name)), 0).label(name) for name in columns),
     )
-    async with database.engine.connect() as connection:
-        total = (await connection.execute(select(*amounts))).mappings().one()
-        days = await connection.execute(select(day, *amounts).group_by(day).order_by(day.desc()))
+    async with database.session() as session:
+        total = (await session.exec(select(*amounts))).mappings().one()
+        days = await session.exec(select(day, *amounts).group_by(day).order_by(day.desc()))
         return {"total": dict(total), "days": [dict(row) for row in days.mappings()]}

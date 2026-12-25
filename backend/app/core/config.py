@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     together_api_key: SecretStr = SecretStr("")
     together_base_url: str = "https://api.together.ai/v1"
 
+    rustfs_url: str = "http://localhost:9002"
+    rustfs_secret_key: SecretStr = SecretStr("")
+
     postgres_host: str = "localhost"
     postgres_port: int = 5433
     postgres_password: SecretStr = SecretStr("")

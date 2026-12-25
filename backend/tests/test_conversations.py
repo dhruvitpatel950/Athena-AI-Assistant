@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from test_chat import events, fake_model
 
 from app.adapters import database, openai_chat
-from app.adapters.database import conversations, messages, model_calls, users
+from app.adapters.database import Conversation, Message, ModelCall, User
 from app.services import chat
 from app.services import conversations as service
 
@@ -115,16 +115,16 @@ def test_delete_removes_messages_but_keeps_costs(client, monkeypatch, db):
     assert client.delete(f"{CONVERSATIONS}/{chat_id}").status_code == 404
     assert client.get(f"{CONVERSATIONS}/{chat_id}").status_code == 404
     assert client.get(CONVERSATIONS).json() == []
-    assert db.scalar(select(messages.c.id)) is None
-    assert db.scalar(select(model_calls.c.id)) is not None
+    assert db.scalar(select(Message.id)) is None
+    assert db.scalar(select(ModelCall.id)) is not None
 
 
 def test_cannot_use_a_conversation_of_another_user(client, monkeypatch, db):
     calls = fake_model(monkeypatch, "ok")
     chat_id = send(client, "Secret")
     calls.clear()
-    other = db.scalar(insert(users).values(display_name="Other").returning(users.c.id))
-    db.execute(update(conversations).values(user_id=other))
+    other = db.scalar(insert(User).values(display_name="Other").returning(User.id))
+    db.execute(update(Conversation).values(user_id=other))
 
     assert client.get(CONVERSATIONS).json() == []
     assert client.get(f"{CONVERSATIONS}/{chat_id}").status_code == 404
@@ -134,7 +134,7 @@ def test_cannot_use_a_conversation_of_another_user(client, monkeypatch, db):
         [(event, data)] = events(client.post("/api/v1/chat", json=body))
         assert (event, data["code"]) == ("error", "not_found")
     assert calls == []
-    assert db.scalars(select(messages.c.content)).all() == ["Secret", "ok"]
+    assert db.scalars(select(Message.content)).all() == ["Secret", "ok"]
 
 
 def test_other_websites_cannot_delete(client, monkeypatch, db):

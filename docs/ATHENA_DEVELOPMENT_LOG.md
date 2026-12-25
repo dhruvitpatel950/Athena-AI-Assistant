@@ -6,6 +6,34 @@ What was built, why, what failed, and what is still unverified. Git shows the co
 
 ---
 
+## 2026-12-26: PDF upload with RustFS
+
+- **Built:** a Library screen to upload, list, and delete PDFs. RustFS 1.1.0 holds the files, and PostgreSQL holds the list. This completes Phase 2.
+- **Decided:** Athena finds a duplicate by its content (SHA-256), not by its name.
+- **Decided:** save the file before the record, and delete the file before the record. After a failure, the list never shows a document without its file, except if the last step of a delete fails. Then you can delete it again.
+- **Decided:** add the document status, page count, and knowledge bases in Phase 3, because nothing uses them yet.
+- **Decided:** chat starts and works also when the file storage does not.
+- **Tested:** 72 backend and 10 frontend tests with a real RustFS, and the full Docker setup in Chrome: upload, duplicate, wrong file, large file, restart, delete, and storage outage.
+- **Fixed:** the third link did not fit in the phone header. On a phone, the links now have no icons.
+- **Known limit:** Athena checks only the start of the file. A damaged, encrypted, or scanned PDF is accepted, and Phase 3 will find it.
+- **Known limit:** a crash in the middle of an upload can leave an unused file in the storage.
+
+## 2026-12-26: FastAPI learning notes
+
+- **Built:** [a note](notes/fastapi.md) about FastAPI, from the official docs and the installed version. Every Python example was run.
+- **Learned:** FastAPI has no size limit for requests by default. Set `max_body_size` before Athena accepts PDF files.
+
+## 2026-12-26: SQLModel, and notes about Pydantic and SQLModel
+
+- **Built:** the 4 tables are now SQLModel classes, and all queries use a session. The database itself did not change, so no migration is needed.
+- **Built:** learning notes for [Pydantic](notes/pydantic.md) and [SQLModel](notes/sqlmodel.md).
+- **Decided:** use SQLModel from the start, before Phase 3 adds more linked tables. Before this, Athena used SQLAlchemy Core.
+- **Decided:** keep the API models separate from the table classes, so a private column cannot reach the browser by accident.
+- **Fixed:** new migrations would have stopped with a `NameError`, because they can contain SQLModel types. The template now imports `sqlmodel`.
+- **Learned:** a table class does not check its data when it is created. Outside data must go through an API model first.
+- **Tested:** all 62 backend tests, the Docker image, a trial migration with a new table, and every Python example in the notes.
+- **Known limit:** SQLModel is still at version 0.0.x, so its version is locked. Read the release notes before an update.
+
 ## 2026-12-25: Chat with GLM from Together AI
 
 - **Built:** `CHAT_MODEL` in `.env` selects the chat model. A name with a slash uses Together AI, and other names use OpenAI. Each provider has its own key.

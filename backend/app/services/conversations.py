@@ -1,9 +1,11 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy.orm import selectinload
+from sqlmodel import delete, func, select, update
 
 from app.adapters import database
-from app.adapters.database import conversations, messages
+from app.adapters.database import Conversation, Message
 
 OWNER_ID = 1  # the built-in user, until Athena has a login
 TITLE_LENGTH = 80
@@ -23,106 +25,102 @@ class Turn:
 
 
 def _owned(conversation_id: int):
-    return (conversations.c.id == conversation_id) & (conversations.c.user_id == OWNER_ID)
+    return (Conversation.id == conversation_id) & (Conversation.user_id == OWNER_ID)
 
 
 async def start_turn(conversation_id: int | None, question: str | None) -> Turn:
     """Save the question and an empty answer. Without a question, answer the last one again."""
-    async with database.engine.begin() as connection:
+    async with database.session() as session:
         if conversation_id is None:
             title = " ".join(question.split())[:TITLE_LENGTH]
-            conversation_id = await connection.scalar(
-                insert(conversations)
-                .values(user_id=OWNER_ID, title=title)
-                .returning(conversations.c.id)
+            conversation = Conversation(user_id=OWNER_ID, title=title)
+            session.add(conversation)
+            await session.flush()  # PostgreSQL creates the ID here
+            conversation_id = conversation.id
+        else:
+            found = await session.exec(
+                update(Conversation).where(_owned(conversation_id)).values(updated_at=func.now())
             )
-        elif not await connection.scalar(
-            update(conversations)
-            .where(_owned(conversation_id))
-            .values(updated_at=func.now())
-            .returning(conversations.c.id)
-        ):
-            raise NotFound
+            if not found.rowcount:
+                raise NotFound
 
-        in_conversation = messages.c.conversation_id == conversation_id
+        in_conversation = Message.conversation_id == conversation_id
         if question is None:
-            last_question = select(func.max(messages.c.id)).where(
-                in_conversation, messages.c.role == "user"
+            last_question = select(func.max(Message.id)).where(
+                in_conversation, Message.role == "user"
             )
-            await connection.execute(
-                delete(messages).where(
-                    in_conversation, messages.c.id > last_question.scalar_subquery()
-                )
+            await session.exec(
+                delete(Message).where(in_conversation, Message.id > last_question.scalar_subquery())
             )
         else:
-            await connection.execute(
-                insert(messages).values(
+            session.add(
+                Message(
                     conversation_id=conversation_id,
                     role="user",
                     content=question,
                     status="complete",
                 )
             )
+            await session.flush()  # the question must get a lower ID than the answer
         # Saved now, so a retry can remove it and a late save cannot bring the old answer back.
-        answer_id = await connection.scalar(
-            insert(messages)
-            .values(
-                conversation_id=conversation_id, role="assistant", content="", status="incomplete"
-            )
-            .returning(messages.c.id)
+        answer = Message(
+            conversation_id=conversation_id, role="assistant", content="", status="incomplete"
         )
-        recent = await connection.execute(
-            select(messages.c.role, messages.c.content)
-            .where(in_conversation, messages.c.content != "")
-            .order_by(messages.c.id.desc())
+        session.add(answer)
+        recent = await session.exec(
+            select(Message)
+            .where(in_conversation, Message.content != "")
+            .order_by(Message.id.desc())
             .limit(HISTORY_LIMIT)
         )
-        history = [dict(row) for row in recent.mappings()][::-1]
-    return Turn(conversation_id, answer_id, history)
+        history = [{"role": m.role, "content": m.content} for m in recent][::-1]
+        await session.commit()
+        return Turn(conversation_id, answer.id, history)
 
 
 async def save_answer(answer_id: int, content: str, complete: bool) -> None:
-    async with database.engine.begin() as connection:
-        await connection.execute(
-            update(messages)
-            .where(messages.c.id == answer_id)
+    async with database.session() as session:
+        # An update, not a loaded object: a retry can delete this answer at the same time.
+        await session.exec(
+            update(Message)
+            .where(Message.id == answer_id)
             .values(
                 content=content.replace("\0", ""),  # PostgreSQL cannot store this character
                 status="complete" if complete else "incomplete",
             )
         )
+        await session.commit()
 
 
-async def list_all() -> list[dict]:
+async def list_all() -> Sequence[Conversation]:
     """Return the conversations, last used first."""
-    async with database.engine.connect() as connection:
-        rows = await connection.execute(
-            select(conversations.c.id, conversations.c.title)
-            .where(conversations.c.user_id == OWNER_ID)
-            .order_by(conversations.c.updated_at.desc(), conversations.c.id.desc())
+    async with database.session() as session:
+        found = await session.exec(
+            select(Conversation)
+            .where(Conversation.user_id == OWNER_ID)
+            .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
         )
-        return [dict(row) for row in rows.mappings()]
+        return found.all()
 
 
-async def get(conversation_id: int) -> dict:
-    async with database.engine.connect() as connection:
-        found = await connection.execute(
-            select(conversations.c.id, conversations.c.title).where(_owned(conversation_id))
+async def get(conversation_id: int) -> Conversation:
+    """Return the conversation with its messages."""
+    async with database.session() as session:
+        found = await session.exec(
+            select(Conversation)
+            .where(_owned(conversation_id))
+            .options(selectinload(Conversation.messages))
         )
-        conversation = found.mappings().one_or_none()
+        conversation = found.one_or_none()
         if not conversation:
             raise NotFound
-        rows = await connection.execute(
-            select(messages.c.role, messages.c.content, messages.c.status)
-            .where(messages.c.conversation_id == conversation_id)
-            .order_by(messages.c.id)
-        )
-        return {**conversation, "messages": [dict(row) for row in rows.mappings()]}
+        return conversation
 
 
 async def remove(conversation_id: int) -> None:
     """Delete a conversation. The database deletes its messages too, but keeps the costs."""
-    async with database.engine.begin() as connection:
-        deleted = await connection.execute(delete(conversations).where(_owned(conversation_id)))
+    async with database.session() as session:
+        deleted = await session.exec(delete(Conversation).where(_owned(conversation_id)))
         if not deleted.rowcount:
             raise NotFound
+        await session.commit()

@@ -1,74 +1,92 @@
-from sqlalchemy import (
-    URL,
-    BigInteger,
-    Column,
-    DateTime,
-    ForeignKey,
-    Identity,
-    Integer,
-    MetaData,
-    Numeric,
-    Table,
-    Text,
-    func,
-)
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import URL, BigInteger, Identity, Text, func
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
+from sqlmodel import Field, Relationship, SQLModel, UniqueConstraint
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import settings
 
-metadata = MetaData()
 
-# One row for each request to a paid model. Empty tokens mean that the provider did not report them.
-model_calls = Table(
-    "model_calls",
-    metadata,
-    Column("id", BigInteger, Identity(), primary_key=True),
-    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    Column("model", Text, nullable=False),
-    Column("input_tokens", Integer),
-    Column("cached_tokens", Integer),
-    Column("cache_write_tokens", Integer),
-    Column("output_tokens", Integer),
+# IDs and times are None only until PostgreSQL fills them in.
+def _id():
+    return Field(
+        default=None, primary_key=True, sa_type=BigInteger, sa_column_args=[Identity()]
+    )
+
+
+def _now():
+    return Field(default=None, nullable=False, sa_column_kwargs={"server_default": func.now()})
+
+
+class ModelCall(SQLModel, table=True):
+    """One request to a paid model. Empty tokens mean that the provider did not report them."""
+
+    __tablename__ = "model_calls"
+
+    id: int | None = _id()
+    created_at: datetime | None = _now()
+    model: str = Field(sa_type=Text)
+    input_tokens: int | None = None
+    cached_tokens: int | None = None
+    cache_write_tokens: int | None = None
+    output_tokens: int | None = None
     # Saved with the call, so a later price change does not change old costs.
-    Column("paid_usd", Numeric),
-    Column("full_price_usd", Numeric),
-)
+    paid_usd: Decimal | None = None
+    full_price_usd: Decimal | None = None
 
-# Athena has no login yet. The migration creates one user, who owns everything.
-users = Table(
-    "users",
-    metadata,
-    Column("id", BigInteger, Identity(), primary_key=True),
-    Column("display_name", Text, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-)
 
-conversations = Table(
-    "conversations",
-    metadata,
-    Column("id", BigInteger, Identity(), primary_key=True),
-    Column("user_id", ForeignKey("users.id"), nullable=False, index=True),
-    Column("title", Text, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-)
+class User(SQLModel, table=True):
+    """Athena has no login yet. The migration creates one user, who owns everything."""
 
-messages = Table(
-    "messages",
-    metadata,
-    Column("id", BigInteger, Identity(), primary_key=True),
-    Column(
-        "conversation_id",
-        ForeignKey("conversations.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    ),
-    Column("role", Text, nullable=False),  # user or assistant
-    Column("content", Text, nullable=False),
-    Column("status", Text, nullable=False),  # complete or incomplete
-    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-)
+    __tablename__ = "users"
+
+    id: int | None = _id()
+    display_name: str = Field(sa_type=Text)
+    created_at: datetime | None = _now()
+
+
+class Conversation(SQLModel, table=True):
+    __tablename__ = "conversations"
+
+    id: int | None = _id()
+    user_id: int = Field(foreign_key="users.id", index=True, sa_type=BigInteger)
+    title: str = Field(sa_type=Text)
+    created_at: datetime | None = _now()
+    updated_at: datetime | None = _now()
+
+    messages: list["Message"] = Relationship(sa_relationship_kwargs={"order_by": "Message.id"})
+
+
+class Message(SQLModel, table=True):
+    __tablename__ = "messages"
+
+    id: int | None = _id()
+    conversation_id: int = Field(
+        foreign_key="conversations.id", ondelete="CASCADE", index=True, sa_type=BigInteger
+    )
+    role: str = Field(sa_type=Text)  # user or assistant
+    content: str = Field(sa_type=Text)
+    status: str = Field(sa_type=Text)  # complete or incomplete
+    created_at: datetime | None = _now()
+
+
+class Document(SQLModel, table=True):
+    """One uploaded PDF. The file itself is in RustFS."""
+
+    __tablename__ = "documents"
+    __table_args__ = (UniqueConstraint("user_id", "checksum"),)
+
+    id: int | None = _id()
+    user_id: int = Field(foreign_key="users.id", sa_type=BigInteger)
+    original_filename: str = Field(sa_type=Text)  # only to show, never a path
+    storage_key: str = Field(sa_type=Text)
+    checksum: str = Field(sa_type=Text)  # SHA-256
+    file_size: int  # bytes
+    created_at: datetime | None = _now()
+
 
 # shortcut: a new connection for each use, add a pool when Athena has more than one user
 engine = create_async_engine(
@@ -84,3 +102,8 @@ engine = create_async_engine(
     hide_parameters=True,  # keep messages out of error logs
     connect_args={"connect_timeout": 5},
 )
+
+
+def session() -> AsyncSession:
+    # Async code cannot reload values when it reads them, so keep them after a commit.
+    return AsyncSession(engine, expire_on_commit=False)

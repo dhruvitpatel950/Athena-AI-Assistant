@@ -1,5 +1,8 @@
-# Only for development: lets the backend and the tests on this machine reach the database.
+# Only for development: lets the backend and the tests on this machine reach the database and the files.
 services:
   postgres:
     ports:
       - "127.0.0.1:5433:5432"
+  rustfs:
+    ports:
+      - "127.0.0.1:9002:9000"

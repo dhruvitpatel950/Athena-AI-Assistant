@@ -36,7 +36,7 @@ def test_screen_addresses_open_the_web_app(tmp_path):
     app.mount("/", WebApp(directory=tmp_path, html=True))
     client = TestClient(app)
 
-    for path in ("/dashboard", "/dashboard/", "/chat/12"):
+    for path in ("/dashboard", "/dashboard/", "/library", "/chat/12"):
         assert client.get(path).text == "Athena"
     for path in ("/other", "/chat/x", "/chat/12/x"):
         assert client.get(path).status_code == 404
