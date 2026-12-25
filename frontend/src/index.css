@@ -1,10 +1,74 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/sora';
 @plugin '@tailwindcss/typography';
 
 @theme {
+  /* Brand colors: background, surface, primary. The others are neutral steps between them. */
   --color-background: #0b0f1a;
   --color-surface: #1e293b;
   --color-primary: #60a5fa;
+  --color-deep: #080b13;
+  --color-panel: #121827;
+  --color-ink: #eef0f5;
+  --color-soft: #a9b1c2;
+  --color-muted: #8a93a6;
+  --color-line: rgb(238 240 245 / 0.09);
   --font-sans: 'Inter Variable', sans-serif;
+  --font-display: 'Sora Variable', sans-serif;
+  --animate-orbit: spin 1.8s linear infinite;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+@utility button {
+  @apply inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-panel px-3 text-sm font-medium transition-colors hover:bg-surface;
+}
+
+@utility answer {
+  @apply prose max-w-none leading-7 wrap-break-word prose-invert;
+  --tw-prose-invert-body: var(--color-ink);
+  --tw-prose-invert-headings: var(--color-ink);
+  --tw-prose-invert-links: var(--color-primary);
+  --tw-prose-invert-bullets: var(--color-muted);
+  --tw-prose-invert-counters: var(--color-muted);
+  --tw-prose-invert-hr: var(--color-line);
+  --tw-prose-invert-th-borders: var(--color-surface);
+  --tw-prose-invert-td-borders: var(--color-line);
+  --tw-prose-invert-pre-bg: var(--color-deep);
+
+  & > :first-child {
+    margin-top: 0;
+  }
+  & > :last-child {
+    margin-bottom: 0;
+  }
+  & :is(h1, h2, h3, h4) {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    font-weight: 500;
+  }
+  & h1 {
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+  }
+  & pre {
+    border: 1px solid var(--color-line);
+  }
+  & :not(pre) > code {
+    border-radius: 4px;
+    background: var(--color-panel);
+    padding: 2px 4px;
+    font-weight: 400;
+  }
+  & :not(pre) > code::before,
+  & :not(pre) > code::after {
+    content: none;
+  }
 }

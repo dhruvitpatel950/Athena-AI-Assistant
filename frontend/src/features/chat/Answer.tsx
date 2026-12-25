@@ -14,7 +14,7 @@ const components: Components = {
   ),
   // Show the full address, so a link cannot hide where it goes.
   a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="break-all">
+    <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
       {href && children !== href && ` (${href})`}
     </a>
@@ -23,7 +23,7 @@ const components: Components = {
 
 export default memo(function Answer({ content }: { content: string }) {
   return (
-    <div className="prose prose-invert max-w-none wrap-break-word prose-a:text-primary prose-pre:bg-surface prose-code:text-slate-100">
+    <div className="answer">
       <Markdown remarkPlugins={plugins} components={components}>
         {content}
       </Markdown>

@@ -41,7 +41,7 @@ Do not add `-v` to this command. It deletes the database, and all saved costs wi
 
 ## See the cost
 
-Open **http://localhost:8000/dashboard**. It shows two amounts, in total and for each day:
+Open **Costs** in the sidebar, or go to **http://localhost:8000/dashboard**. It shows two amounts, in total and for each day:
 
 - **You paid:** the cost with OpenAI's caching prices.
 - **Full price:** the cost if caching did not exist.

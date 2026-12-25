@@ -252,11 +252,14 @@ Do not stretch the logo, change the owl, or add new symbols. The images here are
 | Secondary | `#A78BFA` | 7.0:1 | Violet text and secondary highlights |
 | Accent | `#8B5CF6` | 4.5:1 | Fills, large elements, crescent gradient |
 
+The interface also uses neutral steps between Background and Surface, for the sidebar, panels, lines, and three text roles. They are in `frontend/src/index.css`. In the interface, use Primary only for actions, focus, links, and the most important chart data.
+
 Small violet text should use `#A78BFA`, because `#8B5CF6` falls below the 4.5:1 accessibility minimum on the Surface color (3.5:1). For the same reason, avoid small white text on `#8B5CF6` (4.2:1).
 
 ### Typography and interface style
 
-- **Fonts (Proposed):** Sora for headings and Inter for interface text. The brand pack also allows Manrope. Use a monospace font for code. Serve all fonts from Athena, not from a font service.
+- **Signature:** the thin crescent from the logo marks each answer. It turns while Athena works.
+- **Fonts:** Sora for headings and Inter for interface text. The brand pack also allows Manrope. Use a monospace font for code. Serve all fonts from Athena, not from a font service.
 - **Feel:** deep navy surfaces, restrained accents, deliberate spacing, and strong readability.
 - **Avoid:** glowing borders, heavy gradients, unnecessary cards, and generic "AI dashboard" clutter.
 - **Always design:** loading, empty, error, and success states, plus keyboard access and visible focus.
@@ -638,7 +641,7 @@ The excerpt is sent with the live answer and is not saved with the message. Even
 |---|---|
 | **Chat** | Conversation list with delete, message box, streaming, safe Markdown and code, source cards, document scope, retry |
 | **Library** | Upload, status, file details, failure reason, retry, delete with confirmation |
-| **Dashboard** | At `/dashboard`: OpenAI cost since the first saved call, with caching and at full price |
+| **Costs** | At `/dashboard`: OpenAI cost since the first saved call, with caching and at full price |
 | **Settings** | Model in use, whether keys are configured, what leaves the machine. Read-only. Keys are never shown |
 
 ```text
