@@ -8,7 +8,7 @@ import pytest
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 
 from app.adapters import openai_chat
-from app.adapters.openai_chat import ModelError, stream_reply
+from app.adapters.openai_chat import ModelError, TokenUsage, stream_reply
 
 
 def delta(text):
@@ -38,6 +38,23 @@ def ask(events=(), status=200, error=None):
         return pieces, None
 
     return *asyncio.run(run()), seen
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"), [("completed", None), ("incomplete", "incomplete")]
+)
+def test_reports_token_usage(status, expected):
+    usage = {
+        "input_tokens": 2000,
+        "input_tokens_details": {"cached_tokens": 1500, "cache_write_tokens": 300},
+        "output_tokens": 50,
+    }
+    last = {"type": f"response.{status}", "response": {"model": "m", "usage": usage}}
+
+    pieces, code, request = ask([delta("Hi"), last])
+
+    assert (pieces, code) == (["Hi", TokenUsage(2000, 1500, 300, 50)], expected)
+    assert request["service_tier"] == "default"
 
 
 def test_streams_text_until_completed():

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 
 import openai
 from openai import AsyncOpenAI
@@ -12,6 +13,17 @@ logger = logging.getLogger(__name__)
 TIME_LIMIT_SECONDS = 120
 # Reasoning tokens count too, so this is larger than the longest visible answer.
 MAX_OUTPUT_TOKENS = 8000
+
+# OpenAI rejects these requests before the model runs, so they cost nothing.
+NOT_CHARGED = {"no_key", "invalid_key", "no_credit", "rate_limit", "rejected"}
+
+
+@dataclass
+class TokenUsage:
+    input_tokens: int  # includes the cached and cache-write tokens
+    cached_tokens: int
+    cache_write_tokens: int
+    output_tokens: int
 
 
 class ModelError(Exception):
@@ -40,8 +52,11 @@ def _explain(error: openai.APIError) -> ModelError:
 
 async def stream_reply(
     instructions: str, messages: list[dict[str, str]], client: AsyncOpenAI | None = None
-) -> AsyncIterator[str]:
-    """Yield the answer in small pieces. Raise ModelError if it cannot be completed."""
+) -> AsyncIterator[str | TokenUsage]:
+    """Yield the answer in small pieces, then its token usage.
+
+    Raise ModelError if the answer cannot be completed.
+    """
     api_key = settings.openai_api_key.get_secret_value()
     if not client and not api_key:
         raise ModelError("no_key", "No API key is set. Add OPENAI_API_KEY to .env.", False)
@@ -56,6 +71,8 @@ async def stream_reply(
                     input=messages,
                     reasoning={"effort": "low"},
                     max_output_tokens=MAX_OUTPUT_TOKENS,
+                    # Standard prices. The default, "auto", can use a more expensive tier.
+                    service_tier="default",
                     store=False,
                     stream=True,
                 )
@@ -67,7 +84,7 @@ async def stream_reply(
                         raise ModelError("interrupted", "The answer was interrupted.", True)
                     if event.type in ("response.output_text.delta", "response.refusal.delta"):
                         yield event.delta
-                    elif event.type == "response.completed":
+                    elif event.type in ("response.completed", "response.incomplete"):
                         if usage := event.response.usage:
                             logger.info(
                                 "chat model=%s input_tokens=%d output_tokens=%d",
@@ -75,8 +92,15 @@ async def stream_reply(
                                 usage.input_tokens,
                                 usage.output_tokens,
                             )
-                        return
-                    elif event.type == "response.incomplete":
+                            details = usage.input_tokens_details
+                            yield TokenUsage(
+                                input_tokens=usage.input_tokens,
+                                cached_tokens=details.cached_tokens,
+                                cache_write_tokens=details.cache_write_tokens,
+                                output_tokens=usage.output_tokens,
+                            )
+                        if event.type == "response.completed":
+                            return
                         raise ModelError("incomplete", "The answer stopped before the end.", True)
                     elif event.type in ("response.failed", "error"):
                         raise ModelError("unavailable", "OpenAI could not answer. Try again.", True)

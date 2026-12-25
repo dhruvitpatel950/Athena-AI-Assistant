@@ -11,6 +11,10 @@ CONTENT_SECURITY_POLICY = (
 
 
 class WebApp(StaticFiles):
+    def lookup_path(self, path: str):
+        # The dashboard is a screen of the same web app, not a file.
+        return super().lookup_path("index.html" if path == "dashboard" else path)
+
     def file_response(self, *args, **kwargs):
         response = super().file_response(*args, **kwargs)
         response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY

@@ -1,0 +1,5 @@
+# Only for development: lets the backend and the tests on this machine reach the database.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5433:5432"

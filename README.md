@@ -6,7 +6,7 @@
 
 Athena is a self-hosted personal AI assistant. The goal is one assistant for your documents, research, learning, coding, and daily tasks, running on your own machine.
 
-**Status: early development.** You can chat with Athena in the browser. It cannot save conversations or read documents yet.
+**Status: early development.** You can chat with Athena in the browser, and see what it costs. It cannot save conversations or read documents yet.
 
 ## Start Athena
 
@@ -18,7 +18,12 @@ cd Athena-AI-Assistant
 cp .env.example .env
 ```
 
-Open `.env` and add your key after `OPENAI_API_KEY=`. Then start Athena:
+Open `.env` and fill in two values:
+
+- `OPENAI_API_KEY`: your OpenAI key.
+- `POSTGRES_PASSWORD`: a password for Athena's own database. Create one with `openssl rand -hex 24`.
+
+Then start Athena:
 
 ```bash
 docker compose up -d --build --wait
@@ -32,6 +37,19 @@ To stop Athena:
 docker compose down
 ```
 
+Do not add `-v` to this command. It deletes the database, and all saved costs with it.
+
+## See the cost
+
+Open **http://localhost:8000/dashboard**. It shows two amounts, in total and for each day:
+
+- **You paid:** the cost with OpenAI's caching prices.
+- **Full price:** the cost if caching did not exist.
+
+Athena calculates both from the tokens that OpenAI reports for each answer. The prices are in `backend/app/services/costs.py`. Update them when OpenAI changes its prices, and add a price before you use a new model.
+
+## Privacy
+
 Your messages go to OpenAI. Athena asks OpenAI not to save the responses, but OpenAI can keep logs to detect abuse.
 
 > [!WARNING]
@@ -41,12 +59,19 @@ Your messages go to OpenAI. Athena asks OpenAI not to save the responses, but Op
 
 You need Python 3.11 or newer, and Node.js 22.18 or newer. Create `.env` as shown above. Stop the Docker version first, because both use port 8000.
 
+**Database:** start it with a port that only your machine can reach. The tests need it too, but they use their own empty database.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres
+```
+
 **Terminal 1: backend**
 
 ```bash
 cd backend
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
+.venv/bin/alembic upgrade head
 .venv/bin/uvicorn app.main:app --reload
 ```
 
@@ -84,7 +109,7 @@ Open **http://localhost:5173**. The page updates when you change the code.
 | Web page | React, TypeScript, Tailwind CSS | |
 | Backend | Python, FastAPI | MCP Python SDK |
 | AI model | OpenAI | |
-| Storage | | PostgreSQL, Qdrant, RustFS |
+| Storage | PostgreSQL | Qdrant, RustFS |
 | Runtime | Docker Compose | |
 
 ## Project folders

@@ -6,6 +6,13 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Add POSTGRES_PASSWORD to .env, see .env.example}
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       # Athena has no login, so only this machine can reach it.
       - "127.0.0.1:8000:8000"
@@ -15,3 +22,21 @@ services:
       timeout: 5s
       start_period: 10s
       start_interval: 1s
+
+  # No ports here: only Athena can reach the database.
+  postgres:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_USER: athena
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Add POSTGRES_PASSWORD to .env, see .env.example}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "athena"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
+volumes:
+  postgres-data:

@@ -28,3 +28,13 @@ def test_browser_checks_for_a_new_version(tmp_path):
 
     (tmp_path / "index.html").write_text("New page")
     assert client.get("/", headers=saved).text == "New page"
+
+
+def test_dashboard_address_opens_the_web_app(tmp_path):
+    (tmp_path / "index.html").write_text("Athena")
+    app = FastAPI()
+    app.mount("/", WebApp(directory=tmp_path, html=True))
+    client = TestClient(app)
+
+    assert client.get("/dashboard").text == client.get("/dashboard/").text == "Athena"
+    assert client.get("/other").status_code == 404

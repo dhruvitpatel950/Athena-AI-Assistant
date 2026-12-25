@@ -12,5 +12,9 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = "gpt-6-luna"
 
+    postgres_host: str = "localhost"
+    postgres_port: int = 5433
+    postgres_password: SecretStr = SecretStr("")
+
 
 settings = Settings()

@@ -1,11 +1,17 @@
+import logging
 from collections.abc import AsyncIterator
 from typing import Annotated, Literal
 
 from fastapi import APIRouter
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters import openai_chat
+from app.core.config import settings
+from app.services import costs
+
+logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = """You are Athena, a personal AI assistant. Be calm, precise, and clear.
 Say when you are not sure. You cannot read the user's documents, search the web, \
@@ -37,10 +43,27 @@ class ChatRequest(BaseModel):
 @router.post("/chat", response_class=EventSourceResponse)
 async def chat(request: ChatRequest) -> AsyncIterator[ServerSentEvent]:
     history = [message.model_dump() for message in request.messages[-HISTORY_LIMIT:]]
+    model = settings.openai_model
     try:
-        async for text in openai_chat.stream_reply(INSTRUCTIONS, history):
-            yield ServerSentEvent(event="token", data={"text": text})
+        # Save the call first, so no answer can cost money without a record.
+        call_id = await costs.start(model)
+    except SQLAlchemyError as error:
+        logger.error("database not available error=%s", type(error).__name__)
+        message = "Athena's database is not available. Check that it is running."
+        yield ServerSentEvent(
+            event="error", data={"code": "no_database", "message": message, "retryable": True}
+        )
+        return
+
+    try:
+        async for part in openai_chat.stream_reply(INSTRUCTIONS, history):
+            if isinstance(part, openai_chat.TokenUsage):
+                await costs.finish(call_id, model, part)
+            else:
+                yield ServerSentEvent(event="token", data={"text": part})
     except openai_chat.ModelError as error:
+        if error.code in openai_chat.NOT_CHARGED:
+            await costs.discard(call_id)
         yield ServerSentEvent(
             event="error",
             data={"code": error.code, "message": error.message, "retryable": error.retryable},
