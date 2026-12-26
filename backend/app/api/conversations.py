@@ -14,10 +14,18 @@ class ConversationSummary(BaseModel):
     title: str
 
 
+class Source(BaseModel):
+    document: str
+    section: str | None
+    page_start: int
+    page_end: int
+
+
 class Message(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     status: Literal["complete", "incomplete"]
+    sources: list[Source]
 
 
 class Conversation(ConversationSummary):

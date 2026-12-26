@@ -37,7 +37,7 @@ def test_unknown_model_has_no_price():
 
 
 def chat(client, monkeypatch, *parts, error=None):
-    async def stream_reply(instructions, messages):
+    async def stream_reply(instructions, messages, **options):
         for part in parts:
             yield part
         if error:

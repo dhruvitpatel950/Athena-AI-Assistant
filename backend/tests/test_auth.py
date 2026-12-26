@@ -147,7 +147,7 @@ def test_password_reset_keeps_the_data_and_stops_old_logins(monkeypatch, db):
 def test_athena_knows_whose_assistant_it_is(monkeypatch, db):
     seen = []
 
-    async def stream_reply(instructions, history):
+    async def stream_reply(instructions, history, **options):
         seen.append(instructions)
         yield "ok"
 

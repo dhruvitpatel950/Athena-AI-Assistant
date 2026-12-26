@@ -1,6 +1,6 @@
 # Athena Knowledge System
 
-**Status:** Version 1.6, 26 December 2026. Built: text, chapters, chunks, embeddings, search, and the MCP tools for R1. Not built: answers from documents, and everything after them. The chat does not use the search yet.
+**Status:** Version 1.7, 26 December 2026. R1 is built: text, chapters, chunks, embeddings, search, the MCP tools, and answers with citations. Not built: R2 and everything after it.
 
 This document describes how Athena turns PDFs into searchable knowledge, and how it answers questions from them. The [master blueprint](./ATHENA_MASTER_BLUEPRINT.md) describes the rest of Athena.
 
@@ -158,10 +158,7 @@ Athena then does the last steps:
 4. Load the chunks from PostgreSQL. Keep only the user's own documents with status `ready`.
 5. Keep `top_k` chunks, 8 by default.
 
-These steps start when the chat uses the search:
-
-6. Remove near-duplicates.
-7. If there is space in the evidence limit, add the chunks before and after the best matches, from the same section.
+Two more steps were planned, but the answers passed their targets without them. Add them only when a test shows a need: remove near-duplicates, and add the chunks before and after the best matches.
 
 Put the same filter in **both** searches of the Qdrant request. It always contains the user, and can contain one document and one of its sections. A wrong ID is an error, because an empty result would look as if the book says nothing.
 
@@ -174,6 +171,10 @@ Put the same filter in **both** searches of the Qdrant request. It always contai
 ### When evidence is weak
 
 The model can search again with a better query, up to 3 searches for one question. If the evidence is still not sufficient, Athena says so. There is no separate LLM call to check the evidence.
+
+### Follow-up questions
+
+The model sees its earlier answers, but not the passages that they used. If the last answer cites a document, the next question must start with a search. Without this rule, the model answered some follow-ups without a search, and invented claims with citations that looked correct. A change of subject then costs one search that is not needed.
 
 ## 7. Summaries (R2)
 
@@ -213,7 +214,7 @@ Summaries come from untrusted documents. The rules for document text apply to th
 | Ask before large work | Book summaries and processing again need a user action |
 | Make cost visible | Record tokens for each question, document, and summary |
 
-Save question tokens in `messages.model_metadata`. Each embedding or summary request has a row in `model_calls`, so the Costs page includes it.
+Each chat, embedding, or summary request has a row in `model_calls`, so the Costs page includes it.
 
 ## 9. Evaluation
 
@@ -265,6 +266,29 @@ To repeat the test, start the storage services, then run:
 cd backend && .venv/bin/python -m evaluation.search
 ```
 
+### Results for answers, 26 December 2026
+
+The same 24 questions, 6 that the books cannot answer, and 10 general questions, with `zai-org/GLM-5.3-Flash`. Claude read the answers and compared doubtful claims with the cited pages. No person has checked them yet.
+
+| Check | Target | First run | Third run | Last run |
+|---|---|---|---|---|
+| Accepted page in the sources (automatic) | none | 21 of 24 | 24 of 24 | 23 of 24 |
+| Answer supported by its cited passages | 22 of 24 | 21 or fewer | 21 | **23** |
+| Unanswerable question declined | 5 of 6 | 6 | 6 | **6** |
+| General question without a search | 9 of 10 | 10 | 10 | **10** |
+| Citations removed | 0 | 0 | 0 | **0** |
+
+- **The targets are met, and were not changed.** But the instructions for the model were improved between the runs with these same questions, so new questions can give a lower result.
+- **The automatic check is not enough.** The third run had an accepted page for all 24 questions, but three answers had a cited claim that its page does not contain. Two of them were follow-ups without a search, which is why the search is now required.
+- **Failed in the last run:** question 4. The model answered from its own knowledge, without a search, and said so. It passed in the two runs before. The model does not always follow the instruction to search.
+- **Cost:** one run costs about 0.04 US dollars and takes about one minute.
+
+To repeat the test, run this command, then read `backend/evaluation/answers.md`:
+
+```bash
+cd backend && .venv/bin/python -m evaluation.answers
+```
+
 ## 10. Advanced techniques
 
 | Technique | Decision | Consider it when |
@@ -294,4 +318,4 @@ cd backend && .venv/bin/python -m evaluation.search
 |---|---|---|
 | Summary model | The cheapest model that passes the 10 questions for R2 | R2 |
 
-**Next step:** Phase 5 connects the tools to the chat, with citations and pages.
+**Next step:** Phase 6, reliability and backups. R2 adds the summaries.

@@ -6,7 +6,7 @@ from test_chat import events, fake_model
 
 from app.adapters import database, openai_chat
 from app.adapters.database import Conversation, Message, ModelCall, User
-from app.services import chat
+from app.orchestrator import chat
 from app.services import conversations as service
 
 CONVERSATIONS = "/api/v1/conversations"
@@ -80,7 +80,7 @@ def test_question_is_kept_when_there_is_no_answer(client, monkeypatch, db):
 
 
 def test_stopped_answer_keeps_its_text_but_not_after_a_retry(client, monkeypatch, db):
-    async def stream_reply(instructions, history):
+    async def stream_reply(instructions, history, **options):
         yield "Par"
         await asyncio.sleep(60)
 
@@ -154,7 +154,7 @@ def test_reports_an_answer_that_was_not_saved(client, monkeypatch, db, caplog):
         database.engine.url.set(port=1), hide_parameters=True
     )
 
-    async def stream_reply(instructions, history):
+    async def stream_reply(instructions, history, **options):
         yield "Private answer"
         database.engine = broken
 

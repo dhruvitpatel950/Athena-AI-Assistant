@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -10,6 +11,7 @@ from app.adapters.database import Conversation, Message
 TITLE_LENGTH = 80
 # shortcut: older messages are forgotten, replace with a token limit when long chats need it
 HISTORY_LIMIT = 20
+CITATION = re.compile(r"\[S(\d+)\]")
 
 
 class NotFound(Exception):
@@ -21,6 +23,7 @@ class Turn:
     conversation_id: int
     answer_id: int
     history: list[dict[str, str]]
+    sources: list[dict]  # [S1] in the history is the first one
 
 
 def _owned(user_id: int, conversation_id: int):
@@ -72,12 +75,20 @@ async def start_turn(user_id: int, conversation_id: int | None, question: str | 
             .order_by(Message.id.desc())
             .limit(HISTORY_LIMIT)
         )
-        history = [{"role": m.role, "content": m.content} for m in recent][::-1]
+        history, sources = [], []
+        for message in reversed(recent.all()):
+            # Each answer starts at [S1], but the model needs a different ID for each source.
+            content = CITATION.sub(
+                lambda match: f"[S{int(match[1]) + len(sources)}]" if message.sources else match[0],
+                message.content,
+            )
+            history.append({"role": message.role, "content": content})
+            sources += message.sources
         await session.commit()
-        return Turn(conversation_id, answer.id, history)
+        return Turn(conversation_id, answer.id, history, sources)
 
 
-async def save_answer(answer_id: int, content: str, complete: bool) -> None:
+async def save_answer(answer_id: int, content: str, complete: bool, sources: list[dict]) -> None:
     async with database.session() as session:
         # An update, not a loaded object: a retry can delete this answer at the same time.
         await session.exec(
@@ -86,6 +97,7 @@ async def save_answer(answer_id: int, content: str, complete: bool) -> None:
             .values(
                 content=content.replace("\0", ""),  # PostgreSQL cannot store this character
                 status="complete" if complete else "incomplete",
+                sources=sources,
             )
         )
         await session.commit()

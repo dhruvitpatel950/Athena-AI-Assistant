@@ -1,6 +1,8 @@
 import { api } from './api.ts'
 
-export type Message = { role: 'user' | 'assistant'; content: string }
+export type Source = { document: string; section: string | null; page_start: number; page_end: number }
+/** [S1] in the content is the first source. */
+export type Message = { role: 'user' | 'assistant'; content: string; sources?: Source[] }
 export type ConversationSummary = { id: number; title: string }
 export type Conversation = ConversationSummary & {
   messages: (Message & { status: 'complete' | 'incomplete' })[]
@@ -29,13 +31,17 @@ export const getConversation = async (id: number): Promise<Conversation> =>
 export const deleteConversation = (id: number) => request(`/${id}`, 'DELETE')
 
 /**
- * Send a message, and call onToken for each piece of the answer.
+ * Send a message, and call a function for each event of the answer.
  * Without an ID, Athena starts a new conversation. Without content, it answers the last question again.
  */
 export async function streamChat(
   message: { conversation_id: number | null; content: string | null },
-  onStarted: (conversationId: number) => void,
-  onToken: (text: string) => void,
+  on: {
+    started: (conversationId: number) => void
+    token: (text: string) => void
+    source: (source: Source) => void
+    tool: () => void
+  },
   signal: AbortSignal,
 ): Promise<void> {
   let completed = false
@@ -63,8 +69,10 @@ export async function streamChat(
         const data = block.match(/^data: (.*)$/m)?.[1]
         if (!event || !data) continue // a keep-alive comment
         const payload = JSON.parse(data)
-        if (event === 'message_started') onStarted(payload.conversation_id)
-        if (event === 'token') onToken(payload.text)
+        if (event === 'message_started') on.started(payload.conversation_id)
+        if (event === 'token') on.token(payload.text)
+        if (event === 'source') on.source(payload)
+        if (event === 'tool_started') on.tool()
         if (event === 'error') throw new ChatError(payload.message, payload.retryable)
         if (event === 'message_completed') completed = true
       }

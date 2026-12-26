@@ -72,10 +72,17 @@ def _explain(error: openai.APIError, provider: str, key_name: str) -> ModelError
 
 
 async def stream_reply(
-    instructions: str, messages: list[dict[str, str]], client: AsyncOpenAI | None = None
-) -> AsyncIterator[str | TokenUsage]:
+    instructions: str,
+    messages: list[dict],
+    client: AsyncOpenAI | None = None,
+    *,
+    tools: list[dict] = [],
+    tool_choice: str | dict = "auto",
+    deadline: float | None = None,
+) -> AsyncIterator[str | TokenUsage | list[dict]]:
     """Yield the answer in small pieces, then its token usage.
 
+    If the model wants to use tools, the last piece is a list. Send it back with the results.
     Raise ModelError if the answer cannot be completed.
     """
     model = settings.chat_model
@@ -89,7 +96,8 @@ async def stream_reply(
     if not client and not api_key:
         raise ModelError("no_key", f"No API key is set. Add {key_name} to .env.", False)
 
-    deadline = asyncio.get_running_loop().time() + TIME_LIMIT_SECONDS
+    deadline = deadline or asyncio.get_running_loop().time() + TIME_LIMIT_SECONDS
+    items = []
     try:
         async with client or AsyncOpenAI(api_key=api_key, base_url=base_url) as client:
             async with asyncio.timeout_at(deadline):
@@ -102,6 +110,10 @@ async def stream_reply(
                     # Standard prices. The default, "auto", can use a more expensive tier.
                     service_tier="default",
                     store=False,
+                    tools=tools,
+                    tool_choice=tool_choice,
+                    # The provider saves nothing, so its reasoning must come back with the tool results.
+                    include=["reasoning.encrypted_content"],
                     stream=True,
                 )
             async with stream:
@@ -112,6 +124,8 @@ async def stream_reply(
                         raise ModelError("interrupted", "The answer was interrupted.", True)
                     if event.type in ("response.output_text.delta", "response.refusal.delta"):
                         yield event.delta
+                    elif event.type == "response.output_item.done":
+                        items.append(event.item.model_dump(exclude_none=True))
                     elif event.type in ("response.completed", "response.incomplete"):
                         if usage := event.response.usage:
                             logger.info(
@@ -128,6 +142,8 @@ async def stream_reply(
                                 output_tokens=usage.output_tokens,
                             )
                         if event.type == "response.completed":
+                            if any(item["type"] == "function_call" for item in items):
+                                yield items
                             return
                         raise ModelError("incomplete", "The answer stopped before the end.", True)
                     elif event.type in ("response.failed", "error"):

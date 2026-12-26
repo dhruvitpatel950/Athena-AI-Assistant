@@ -6,7 +6,7 @@
 
 Athena is a self-hosted personal AI assistant. The goal is one assistant for your documents, research, learning, coding, and daily tasks, running on your own machine.
 
-**Status: early development.** You can create an account, chat with Athena in the browser, open your saved chats, save PDFs, and see what it costs. It makes your PDFs searchable, but the chat cannot answer from them yet.
+**Status: early development.** You can create an account, chat with Athena in the browser, ask about your PDFs and get answers with page numbers, open your saved chats, and see what it costs.
 
 ## Start Athena
 
@@ -64,6 +64,14 @@ Open **Library** in the sidebar and choose **Upload PDF**. A file can have up to
 
 Athena then reads the PDF on your machine, lists its chapters, and sends its text to OpenAI to make it searchable. A book of 500 pages costs about half a cent. Scanned pages and PDFs with a password do not work yet.
 
+## Ask about your PDFs
+
+When a PDF is ready, ask about it in the chat, for example "What does my statistics book say about sampling bias?" Athena searches your PDFs and shows the document and pages under the answer. A page number is the position in the PDF, so it can differ from the printed number.
+
+- Name the book, or write "my books", so that Athena knows it must search.
+- Athena checks that each source is a passage that it really found. It cannot check that the passage supports the sentence, so open the page for important facts.
+- Athena sees a few passages, not the full book. It cannot summarize a chapter or a book yet.
+
 ## See the cost
 
 Open **Costs** in the sidebar, or go to **http://localhost:8000/dashboard**. It shows two amounts, in total and for each day:
@@ -75,7 +83,7 @@ Athena calculates both from the tokens that the AI provider reports for each req
 
 ## Privacy
 
-Your messages and your username go to the provider of your chat model. Your email address stays on your machine.
+Your messages, your username, and the PDF passages that Athena finds for a question go to the provider of your chat model. The names of your PDFs and their chapters can go too. Your email address stays on your machine.
 
 - **Together AI:** new accounts do not store messages. Check **Prompt storage** in your organization's privacy settings.
 - **OpenAI:** Athena asks OpenAI not to save the responses, but OpenAI can keep logs to detect abuse.
@@ -124,7 +132,7 @@ Open **http://localhost:5173**. The page updates when you change the code.
 (cd frontend && npm test)
 ```
 
-**Measure the search:** see [the results and the command](docs/KNOWLEDGE_SYSTEM.md#9-evaluation). It sends three free books to OpenAI.
+**Measure the search and the answers:** see [the results and the commands](docs/KNOWLEDGE_SYSTEM.md#9-evaluation). They send three free books to OpenAI, and passages from them to Together AI.
 
 ## Roadmap to the first release
 
@@ -133,7 +141,7 @@ Open **http://localhost:5173**. The page updates when you change the code.
 - [x] **Phase 2:** saved conversations and PDF upload
 - [x] **Phase 3:** reading PDFs, and search in your documents
 - [x] **Phase 4:** one MCP server for Athena's tools
-- [ ] **Phase 5:** answers from your books, with page numbers
+- [x] **Phase 5:** answers from your books, with page numbers
 - [ ] **Phase 6:** reliability and backups
 
 ## Technology
@@ -157,9 +165,13 @@ Open **http://localhost:5173**. The page updates when you change the code.
 ## Design documents
 
 - [Master blueprint](docs/ATHENA_MASTER_BLUEPRINT.md): the goal, architecture, and build plan
-- [Knowledge system](docs/KNOWLEDGE_SYSTEM.md): how Athena will read documents and answer questions
+- [Knowledge system](docs/KNOWLEDGE_SYSTEM.md): how Athena reads documents and answers questions
 - [Development log](docs/ATHENA_DEVELOPMENT_LOG.md): what was built, why, and what failed
 - [OpenAI notes](docs/notes/openai-sdk.md): what the OpenAI API offers, for learning
 - [FastAPI notes](docs/notes/fastapi.md): how to build an API, for learning
 - [Pydantic notes](docs/notes/pydantic.md): how to check data, for learning
 - [SQLModel notes](docs/notes/sqlmodel.md): how to use the database from Python, for learning
+- [Chunking notes](docs/notes/chunking.md): how to split documents for search, for learning
+- [Embeddings notes](docs/notes/embeddings.md): how to compare texts by meaning, for learning
+- [Qdrant notes](docs/notes/qdrant.md): how to save and search vectors, for learning
+- [MCP notes](docs/notes/mcp.md): how to give tools to an AI model, for learning

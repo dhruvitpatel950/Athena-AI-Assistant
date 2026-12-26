@@ -1,5 +1,5 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { ChatError, getConversation, type Message, streamChat } from '../../lib/chat'
+import { ChatError, getConversation, type Message, type Source, streamChat } from '../../lib/chat'
 import Icon from '../../components/Icon'
 import Mark from '../../components/Mark'
 import Answer from './Answer'
@@ -19,6 +19,7 @@ export default function Chat({ name, id, onStarted }: Props) {
   const [loading, setLoading] = useState(id !== null)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<ChatError | null>(null)
+  const [searching, setSearching] = useState(false)
   const [request, setRequest] = useState<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const page = useRef<HTMLDivElement>(null)
@@ -50,6 +51,8 @@ export default function Chat({ name, id, onStarted }: Props) {
   async function ask(history: Message[], content: string | null) {
     const controller = new AbortController()
     let answer = ''
+    const sources: Source[] = []
+    setSearching(false)
     followAnswer.current = true
     setError(null)
     setRequest(controller)
@@ -57,13 +60,18 @@ export default function Chat({ name, id, onStarted }: Props) {
     try {
       await streamChat(
         { conversation_id: id, content },
-        (startedId) => {
-          questionSaved.current = true
-          onStarted(startedId)
-        },
-        (text) => {
-          answer += text
-          setMessages([...history, { role: 'assistant', content: answer }])
+        {
+          started: (startedId) => {
+            questionSaved.current = true
+            onStarted(startedId)
+          },
+          token: (text) => {
+            answer += text
+            setSearching(false)
+            setMessages([...history, { role: 'assistant', content: answer, sources: [...sources] }])
+          },
+          source: (source) => sources.push(source),
+          tool: () => setSearching(true),
         },
         controller.signal,
       )
@@ -97,7 +105,7 @@ export default function Chat({ name, id, onStarted }: Props) {
   }
 
   const empty = messages.length === 0 && !loading
-  const waiting = request && messages.at(-1)?.role === 'user'
+  const waiting = request && (searching || messages.at(-1)?.role === 'user')
 
   return (
     <main className={`flex h-full flex-col ${empty ? 'justify-center' : ''}`}>
@@ -107,7 +115,7 @@ export default function Chat({ name, id, onStarted }: Props) {
           <Mark className="-ml-0.5 size-10" />
           <h2 className="title mt-5 wrap-break-word">How can I help, {name}?</h2>
           <p className="mt-2 text-[15px] leading-6 text-soft">
-            Athena cannot read your documents or search the web yet.
+            Ask about the PDFs in your library, or anything else. Athena cannot search the web yet.
           </p>
         </div>
       ) : (
@@ -134,13 +142,15 @@ export default function Chat({ name, id, onStarted }: Props) {
               ) : (
                 <section key={index}>
                   <h2 className="sr-only">Athena</h2>
-                  <Answer content={message.content} />
+                  <Answer content={message.content} sources={message.sources} />
                 </section>
               ),
             )}
 
             {waiting && (
-              <p className="animate-pulse text-[15px] leading-6 text-muted motion-reduce:animate-none">Thinking</p>
+              <p className="animate-pulse text-[15px] leading-6 text-muted motion-reduce:animate-none">
+                {searching ? 'Searching your documents' : 'Thinking'}
+              </p>
             )}
 
             {error && (
@@ -189,7 +199,7 @@ export default function Chat({ name, id, onStarted }: Props) {
           )}
         </div>
         <p className="mt-2.5 text-center text-xs text-muted">
-          Your messages go to an online AI provider. Athena can make mistakes.
+          Your messages, and the passages Athena finds for them, go to an online AI provider. Athena can make mistakes.
         </p>
       </form>
     </main>

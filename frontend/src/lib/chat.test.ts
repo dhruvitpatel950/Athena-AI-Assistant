@@ -22,8 +22,12 @@ async function ask(text: string, size: number, status = 200) {
   let id: number | undefined
   await streamChat(
     { conversation_id: null, content: 'Hello' },
-    (started) => (id = started),
-    (piece) => (answer += piece),
+    {
+      started: (started) => (id = started),
+      token: (piece) => (answer += piece),
+      source: ({ page_start }) => (answer += `(page ${page_start})`),
+      tool: () => (answer += '(tool)'),
+    },
     new AbortController().signal,
   ).catch((e) => (error = e))
   return { id, answer, error: error?.message, retryable: error?.retryable }
@@ -43,6 +47,12 @@ test('reads the answer for every possible split', async () => {
       retryable: undefined,
     })
   }
+})
+
+test('reads tools and sources', async () => {
+  const tool = 'event: tool_started\ndata: {"name":"search_documents"}\n\n'
+  const source = 'event: source\ndata: {"document":"a.pdf","section":null,"page_start":4,"page_end":5}\n\n'
+  assert.equal((await ask(tool + source + token('Hi [S1]') + completed, 3)).answer, '(tool)(page 4)Hi [S1]')
 })
 
 test('keeps the partial answer and reports an error event', async () => {

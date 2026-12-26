@@ -9,9 +9,9 @@
 | | |
 |---|---|
 | **What this is** | The single reference for Athena's purpose, philosophy, identity, architecture, and build plan |
-| **Version** | 3.1, 25 December 2026 |
+| **Version** | 3.2, 26 December 2026 |
 | **Combines** | `ATHENA_VISION.md`, `ATHENA_BLUEPRINT.md`, `ATHENA_CLAUDE_CODE_HANDOFF.md`, and the brand identity pack |
-| **Stage** | Phases 0 to 4 are built. Athena can search PDFs through its MCP server, but the chat does not use it yet |
+| **Stage** | Phases 0 to 5 are built. The chat answers from your PDFs, with checked sources and pages |
 | **First target** | Web app on a local Ubuntu machine, run with Docker Compose |
 
 **How to read the labels**
@@ -355,7 +355,9 @@ For an ordinary question such as "Explain recursion", the model answers in step 
 
 ### Orchestrator
 
-A small Python layer, with no agent framework at first:
+**Built in Phase 5:** one loop in `orchestrator/chat.py`. It calls the model, runs the tools that the model selects, checks the citations, and saves the answer. There is no agent registry and no separate RAG agent yet, because one agent does not need them. The user names a book in the question, so there is no document selection either.
+
+The complete design is a small Python layer, with no agent framework at first:
 
 - An agent registry containing each agent's name, purpose, allowed tools, and limits. With one agent, it is a dictionary with one entry.
 - Routing between direct chat and a specialist.
@@ -569,7 +571,7 @@ users
 | `sections` | `id`, `document_id`, `title`, `page_start`, `page_end` |
 | `model_calls` | `id`, `created_at`, `model`, `input_tokens`, `cached_tokens`, `cache_write_tokens`, `output_tokens`, `paid_usd`, `full_price_usd` |
 
-**Messages now:** `document_scope`, `sources`, and `model_metadata` are added when a phase needs them. The status is `complete` or `incomplete`. Athena saves the question and an empty, incomplete answer before it calls the model.
+**Messages now:** all fields except `document_scope` and `model_metadata`, which are added when a phase needs them. `sources` has the document, chapter, and pages of each cited passage, but not its text. The status is `complete` or `incomplete`. Athena saves the question and an empty, incomplete answer before it calls the model.
 
 **Documents now:** all fields except `knowledge_base_id` and `updated_at`, plus `structure_source`. Nothing uses `knowledge_bases` yet. The statuses are `uploaded`, `processing`, `ready`, and `failed`. `ready` means that search can find the text.
 
@@ -615,20 +617,20 @@ Every step can be repeated safely, and unfinished deletions resume at startup. T
 
 A chat retry uses the saved message and its saved `document_scope`. It does not save the user message twice. It replaces the incomplete answer.
 
-**Stream events:** `message_started`, `status`, `tool_started`, `tool_completed`, `token`, `source`, `message_completed`, `error`.
+**Stream events:** `message_started`, `tool_started`, `source`, `token`, `message_completed`, `error`. A `source` comes before the text that cites it.
 
 **Source object**
 
 ```json
 {
-  "document_id": "uuid",
-  "filename": "python_book.pdf",
-  "pages": [42],
-  "excerpt": "Generators produce values lazily..."
+  "document": "python_book.pdf",
+  "section": "Generators",
+  "page_start": 42,
+  "page_end": 43
 }
 ```
 
-The excerpt is sent with the live answer and is not saved with the message. Events never include secrets, internal prompts, or sensitive tool arguments.
+The first source is `[S1]` in the text. The source has no excerpt. Events never include secrets, internal prompts, or sensitive tool arguments.
 
 ## 13. Screens
 
@@ -785,12 +787,12 @@ athena/
 |   |   |-- main.py
 |   |   |-- api/                routes only
 |   |   |-- core/               config, logging, errors, identity
-|   |   |-- orchestrator/       routing, agent registry, context
-|   |   |-- agents/             one file per agent: rag.py
+|   |   |-- orchestrator/       chat.py: the loop with the model, tools, and citations
+|   |   |-- agents/             one file per agent, when a second agent exists
 |   |   |-- mcp_server/         the one MCP server: server.py
 |   |   |   +-- tools/          one file per toolset, when a second toolset exists
 |   |   |-- services/           the real work, one folder per capability
-|   |   |   +-- knowledge/      ingestion, retrieval, grounded answers
+|   |   |   +-- knowledge/      ingestion and retrieval
 |   |   +-- adapters/           database, vectors, models, files
 |   +-- tests/
 +-- frontend/
@@ -832,7 +834,7 @@ Each phase leaves Athena runnable. Do not start one until the previous "done" co
 | **2. Data and documents** (built) | PostgreSQL, RustFS, migrations, saved conversations, upload, list, delete, duplicate check | Chats and PDFs survive a restart, and deletion works |
 | **3. RAG service** | Extraction process, chunking, embeddings, Qdrant, retrieval, evaluation set | Questions return relevant passages with correct pages, and a PDF that crashes extraction does not stop chat |
 | **4. MCP server** | One in-memory server, three read-only RAG tools, identity, structured errors | An MCP client can use the tools with no duplicated logic, and one user cannot read another user's documents |
-| **5. Orchestrator and RAG agent** | Routing, small registry, agent, grounded answers, citation checks, full evaluation | Web chat answers from a book with pages, and declines when evidence is missing |
+| **5. Orchestrator and RAG agent** (built) | Routing, small registry, agent, grounded answers, citation checks, full evaluation | Web chat answers from a book with pages, and declines when evidence is missing |
 | **6. Reliability and polish** | Retries, progress, job queue if triggered, quality tuning, backup and reset guides | **First release:** every item in the [checklist](#20-first-release-checklist) passes |
 | **7. Researcher capability** | Public web research, source collection, deduplication, evidence comparison, AI-news briefing | It produces useful, dated, source-linked research and clearly separates facts from inference |
 | **8. Shared capability patterns** | Extract only proven common patterns from the first two capabilities: contracts, tool registration, evaluation, configuration | A third capability can reuse the patterns without excessive boilerplate or weakening boundaries |

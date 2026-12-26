@@ -2,6 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import URL, BigInteger, DateTime, Identity, Index, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 from sqlmodel import Field, Relationship, SQLModel, UniqueConstraint
@@ -90,6 +91,10 @@ class Message(SQLModel, table=True):
     role: str = Field(sa_type=Text)  # user or assistant
     content: str = Field(sa_type=Text)
     status: str = Field(sa_type=Text)  # complete or incomplete
+    # The cited passages, without their text. [S1] in the content is the first one.
+    sources: list[dict] = Field(
+        default_factory=list, sa_type=JSONB, nullable=False, sa_column_kwargs={"server_default": "[]"}
+    )
     created_at: datetime | None = _now()
 
 

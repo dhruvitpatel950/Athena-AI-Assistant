@@ -59,6 +59,16 @@ def test_reports_token_usage(status, expected):
     assert request["service_tier"] == "default"
 
 
+def test_returns_tool_calls_with_the_reasoning():
+    call = {"type": "function_call", "id": "f", "call_id": "c", "name": "search", "arguments": "{}"}
+    items = [{"type": "reasoning", "id": "r", "summary": [], "encrypted_content": "x"}, call]
+    done = {"type": "response.completed", "response": {"model": "m", "usage": None}}
+    pieces, code, request = ask([*({"type": "response.output_item.done", "item": i} for i in items), done])
+
+    assert (pieces, code) == ([items], None)
+    assert request["include"] == ["reasoning.encrypted_content"]
+
+
 def test_streams_text_until_completed():
     done = {"type": "response.completed", "response": {"model": "m", "usage": None}}
 

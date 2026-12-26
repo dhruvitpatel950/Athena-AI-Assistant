@@ -9,7 +9,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters.openai_chat import ModelError
 from app.api.auth import CurrentUser
-from app.services import chat, conversations
+from app.orchestrator import chat
+from app.services import conversations
 
 logger = logging.getLogger(__name__)
 
@@ -48,8 +49,8 @@ async def send_message(request: ChatRequest, user: CurrentUser) -> AsyncIterator
         yield ServerSentEvent(
             event="message_started", data={"conversation_id": turn.conversation_id}
         )
-        async for text in chat.answer(turn, user):
-            yield ServerSentEvent(event="token", data={"text": text})
+        async for event, data in chat.answer(turn, user):
+            yield ServerSentEvent(event=event, data=data)
     except conversations.NotFound:
         yield _error("not_found", "This chat was deleted.", False)
     except ModelError as error:

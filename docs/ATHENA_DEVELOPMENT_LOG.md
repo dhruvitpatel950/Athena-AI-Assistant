@@ -6,6 +6,25 @@ What was built, why, what failed, and what is still unverified. Git shows the co
 
 ---
 
+## 2026-12-26: Notes about chunking, embeddings, Qdrant, and MCP
+
+- **Built:** four learning notes in `docs/notes/`. Each one explains the topic, gives examples, and shows how Athena uses it.
+- **Tested:** the Python examples, against a real Qdrant 1.20.4, the OpenAI API, and the MCP SDK. Also all links.
+- **Learned:** Athena never tested other chunk sizes. 2,600 characters is a start value.
+- **Learned:** the small library has too few vectors for the fast index (HNSW), so Qdrant compares all of them. The results are exact.
+- **Not verified:** the commands for the MCP Inspector and for Claude.
+
+## 2026-12-26: Answers from PDFs, with sources (Phase 5)
+
+- **Built:** the chat searches your PDFs through the MCP server. Each answer shows small numbers, and a list of documents and pages. The sources are saved with the chat.
+- **Decided:** the model cites passage IDs and never writes page numbers. Athena removes an ID that it did not give, before you see it.
+- **Decided:** one loop and no agent registry, because there is only one agent. No document selection, no excerpts, and no neighbouring passages.
+- **Failed, then fixed:** the model answered some follow-ups without a search, and invented claims with citations that looked correct. The automatic check gave 24 of 24 for that run. Only a comparison with the pages showed the problem. A better instruction was not enough, so a follow-up to a cited answer must now start with a search.
+- **Failed, then fixed:** a question about "my garden plan" did not start a search, because it did not contain the word "document".
+- **Tested:** 23 of 24 answers supported by their pages, 6 of 6 unanswerable questions declined, and 10 of 10 general questions without a search. Also all backend and frontend tests, Chrome at desktop and phone sizes, and a PDF with harmful instructions, which the model ignored.
+- **Not verified:** a check of the answers by a person, and results on new questions. The instructions were improved with the same questions.
+- **Known limits:** the model sometimes answers a book question from its own knowledge, without sources. A valid source does not prove that the sentence is correct.
+
 ## 2026-12-26: The MCP server (Phase 4)
 
 - **Built:** one MCP server inside Athena with three tools that only read: `list_documents`, `get_outline`, and `search_documents`. A search can be limited to one document or chapter. The chat does not use the tools yet.

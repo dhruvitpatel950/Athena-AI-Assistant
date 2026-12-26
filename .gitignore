@@ -15,3 +15,4 @@ dist/
 
 # Books for the search test
 backend/evaluation/books/
+backend/evaluation/answers.md

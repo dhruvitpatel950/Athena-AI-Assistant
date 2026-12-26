@@ -333,5 +333,25 @@
         }
       ]
     }
+  ],
+  "unanswerable": [
+    "What do my books say about training a puppy?",
+    "According to my books, how do I set up a Kubernetes cluster?",
+    "What does my Git book say about the price of GitHub Copilot?",
+    "In my Python book, how does the author explain async and await?",
+    "What does my statistics book say about training neural networks?",
+    "Which database does my Python book recommend for a large web shop?"
+  ],
+  "general": [
+    "What is the capital of Australia?",
+    "Explain recursion in two sentences.",
+    "Write a short thank-you message to a colleague.",
+    "What is 17% of 240?",
+    "Translate 'good morning' into Spanish and French.",
+    "What is the difference between HTTP and HTTPS?",
+    "Give me three ideas for a healthy breakfast.",
+    "How do I reverse a list in Python?",
+    "What is your name, and what can you do?",
+    "How do I undo my last Git commit but keep the changes?"
   ]
 }

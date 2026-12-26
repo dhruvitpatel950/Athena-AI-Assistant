@@ -16,7 +16,7 @@ def events(response):
 def fake_model(monkeypatch, *pieces, error=None):
     calls = []
 
-    async def stream_reply(instructions, messages):
+    async def stream_reply(instructions, messages, **options):
         calls.append(messages)
         for piece in pieces:
             yield piece
