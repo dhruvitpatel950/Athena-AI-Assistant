@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.adapters.files import FileStorageError
+from app.adapters.search_index import SearchIndexError
 from app.api import auth, chat, conversations, costs, documents
 from app.core.security import WebApp, reject_foreign_origin
 from app.services.knowledge import ingestion
@@ -49,6 +50,12 @@ async def file_storage_error(request: Request, error: Exception) -> JSONResponse
 
 for error_type in FileStorageError:
     app.add_exception_handler(error_type, file_storage_error)
+
+
+@app.exception_handler(SearchIndexError)
+async def search_index_error(request: Request, error: Exception) -> JSONResponse:
+    logger.error("search index not available error=%s", type(error).__name__)
+    return JSONResponse({"detail": "The search index is not available."}, 503)
 
 
 @app.get("/health")

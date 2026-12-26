@@ -19,6 +19,7 @@ PRICES = {
     "gpt-6.2-sol": (Decimal("2.00"), Decimal("0.10"), Decimal("10.00")),
     "gpt-6.3-astra": (Decimal("8.00"), Decimal("0.40"), Decimal("40.00")),
     "zai-org/GLM-5.3-Flash": (Decimal("0.15"), Decimal("0.03"), Decimal("0.50")),
+    "text-embedding-3-small": (Decimal("0.02"), Decimal("0.02"), Decimal("0")),  # has no output
 }
 CACHE_WRITE_RATE = Decimal("1.25")  # compared with normal input, for the default 30 minutes
 LONG_INPUT_TOKENS = 272_000  # above this, the full request costs more at OpenAI

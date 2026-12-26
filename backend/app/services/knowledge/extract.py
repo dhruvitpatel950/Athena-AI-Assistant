@@ -104,7 +104,7 @@ def _headings(pdf: pypdfium2.PdfDocument) -> list[tuple[str, int]]:
         pages.append(lines)
 
     body = text_sizes.most_common(1)[0][0]
-    large = Counter(round(lines[0][1]) for lines in pages if lines and lines[0][1] >= 1.5 * body)
+    large = Counter(round(lines[0][1]) for lines in pages if lines and lines[0][1] >= 1.3 * body)
     if not large:
         return []
     limit = large.most_common(1)[0][0] - 1

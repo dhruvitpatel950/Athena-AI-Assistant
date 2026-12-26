@@ -1,3 +1,6 @@
+import re
+import zlib
+
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -7,17 +10,29 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.adapters import database, files
+from app.adapters import database, files, openai_embeddings, search_index
 from app.adapters.database import User
+from app.adapters.openai_chat import TokenUsage
 from app.api.auth import current_user
 from app.core.config import settings
 from app.main import app
+
+
+async def fake_embed(texts):
+    """Texts with the same words get similar vectors."""
+    vectors = [[0.001] * openai_embeddings.DIMENSIONS for _ in texts]
+    for text_, vector in zip(texts, vectors):
+        for word in re.findall(r"\w+", text_.lower()):
+            vector[zlib.crc32(word.encode()) % len(vector)] += 1
+    return vectors, TokenUsage(1000 * len(texts), 0, 0, 0)
 
 
 @pytest.fixture(autouse=True)
 def no_real_key(monkeypatch):
     """Tests must never use the real keys, model, or files in .env."""
     monkeypatch.setattr(files, "BUCKET", "athena-test")
+    monkeypatch.setattr(search_index, "COLLECTION", "athena-test")
+    monkeypatch.setattr(openai_embeddings, "embed", fake_embed)
     monkeypatch.setattr(settings, "chat_model", "gpt-6-luna")
     monkeypatch.setattr(settings, "openai_api_key", SecretStr(""))
     monkeypatch.setattr(settings, "together_api_key", SecretStr(""))

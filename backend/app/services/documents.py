@@ -7,12 +7,16 @@ from anyio.to_thread import run_sync
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select, update
 
-from app.adapters import database, files
+from app.adapters import database, files, search_index
 from app.adapters.database import Document
 from app.services.knowledge import ingestion
 
 
 class NotFound(Exception):
+    pass
+
+
+class NotReady(Exception):
     pass
 
 
@@ -76,6 +80,16 @@ async def list_all(user_id: int) -> Sequence[Document]:
         return found.all()
 
 
+async def get(user_id: int, document_id: int) -> Document:
+    async with database.session() as session:
+        found = await session.exec(
+            select(Document).where(Document.id == document_id, Document.user_id == user_id)
+        )
+        if document := found.one_or_none():
+            return document
+        raise NotFound
+
+
 async def retry(user_id: int, document_id: int) -> None:
     """Process a failed document again."""
     async with database.session() as session:
@@ -106,5 +120,6 @@ async def remove(user_id: int, document_id: int) -> None:
             raise NotFound
         # The file first: if this fails, the document stays in the list and the user can try again.
         await run_sync(files.delete, document.storage_key)
+        await run_sync(search_index.delete, document_id)
         await session.delete(document)
         await session.commit()

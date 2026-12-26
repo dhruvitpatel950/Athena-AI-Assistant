@@ -107,7 +107,7 @@ export default function Library() {
         </button>
       </div>
       <p className="mt-1.5 max-w-prose text-sm leading-5 text-soft">
-        Your PDFs stay on this machine, up to 100 MB each. Athena finds their chapters, but cannot answer from them yet.
+        Up to 100 MB each. The files stay on this machine, but Athena sends their text to OpenAI to make it searchable. It cannot answer from them yet.
       </p>
 
       <p role="status" className="mt-3 min-h-5 text-[13px] leading-5 wrap-anywhere text-soft">

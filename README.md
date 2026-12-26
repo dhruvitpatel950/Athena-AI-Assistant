@@ -6,7 +6,7 @@
 
 Athena is a self-hosted personal AI assistant. The goal is one assistant for your documents, research, learning, coding, and daily tasks, running on your own machine.
 
-**Status: early development.** You can create an account, chat with Athena in the browser, open your saved chats, save PDFs, and see what it costs. It finds the chapters in your PDFs, but it cannot answer from them yet.
+**Status: early development.** You can create an account, chat with Athena in the browser, open your saved chats, save PDFs, and see what it costs. It makes your PDFs searchable, but the chat cannot answer from them yet.
 
 ## Start Athena
 
@@ -18,11 +18,13 @@ cd Athena-AI-Assistant
 cp .env.example .env
 ```
 
-Open `.env` and fill in three values:
+Open `.env` and fill in these values:
 
 - `TOGETHER_API_KEY`: your Together AI key.
 - `POSTGRES_PASSWORD`: a password for Athena's own database. Create one with `openssl rand -hex 24`.
 - `RUSTFS_SECRET_KEY`: a password for Athena's file storage. Create another one in the same way.
+- `QDRANT_API_KEY`: a password for Athena's search index. Create another one in the same way.
+- `OPENAI_API_KEY`: your [OpenAI key](https://platform.openai.com/api-keys). You need it only for PDFs.
 
 Then start Athena:
 
@@ -33,6 +35,8 @@ docker compose up -d --build --wait
 Open **http://localhost:8000**, choose **Create an account**, and ask a question. After you change `.env`, run the start command again.
 
 **To use OpenAI for chat:** set `CHAT_MODEL=gpt-6-luna` and `OPENAI_API_KEY` in `.env`.
+
+**Update from a version without search:** add `QDRANT_API_KEY` to `.env` before you start Athena. The Library then asks you to choose **Try again** for each PDF, because this sends its text to OpenAI.
 
 To stop Athena:
 
@@ -58,7 +62,7 @@ docker compose exec postgres psql -U athena -c "UPDATE users SET password_hash =
 
 Open **Library** in the sidebar and choose **Upload PDF**. A file can have up to 100 MB. If you upload the same file again, Athena keeps only one copy.
 
-Athena then reads the PDF on your machine and lists its chapters. Scanned pages and PDFs with a password do not work yet.
+Athena then reads the PDF on your machine, lists its chapters, and sends its text to OpenAI to make it searchable. A book of 500 pages costs about half a cent. Scanned pages and PDFs with a password do not work yet.
 
 ## See the cost
 
@@ -67,7 +71,7 @@ Open **Costs** in the sidebar, or go to **http://localhost:8000/dashboard**. It 
 - **You paid:** the cost with the provider's caching prices.
 - **Full price:** the cost if caching did not exist.
 
-Athena calculates both from the tokens that the AI provider reports for each answer. The prices are in `backend/app/services/costs.py`. Update them when a provider changes its prices, and add a price before you use a new model.
+Athena calculates both from the tokens that the AI provider reports for each request. The prices are in `backend/app/services/costs.py`. Update them when a provider changes its prices, and add a price before you use a new model.
 
 ## Privacy
 
@@ -78,7 +82,7 @@ Your messages and your username go to the provider of your chat model. Your emai
 
 Athena saves your chats in its database on your machine. They are not encrypted. When you delete a chat, Athena deletes its messages but keeps its costs.
 
-Your PDFs also stay on your machine, and they are not encrypted. Later, when Athena can search them, their full text will go to OpenAI.
+Your PDF files also stay on your machine, and they are not encrypted. But **the full text of each PDF goes to OpenAI**, which turns it into numbers for the search. Do not upload a PDF if OpenAI must not receive its text.
 
 > [!WARNING]
 > Do not open port 8000 to a network or the internet. Athena uses HTTP, has no limit for wrong passwords, and anyone who can open it can create an account. Docker makes it available only on your own machine.
@@ -87,10 +91,10 @@ Your PDFs also stay on your machine, and they are not encrypted. Later, when Ath
 
 You need Python 3.11 or newer, and Node.js 22.18 or newer. Create `.env` as shown above. Stop the Docker version first, because both use port 8000.
 
-**Database and file storage:** start them with ports that only your machine can reach. The tests need them too, but they use their own database and file folder (bucket).
+**Storage services:** start them with ports that only your machine can reach. The tests need them too, but they use their own database, file folder (bucket), and search collection.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres rustfs
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres rustfs qdrant
 ```
 
 **Terminal 1: backend**
@@ -120,13 +124,15 @@ Open **http://localhost:5173**. The page updates when you change the code.
 (cd frontend && npm test)
 ```
 
+**Measure the search:** see [the results and the command](docs/KNOWLEDGE_SYSTEM.md#9-evaluation). It sends three free books to OpenAI.
+
 ## Roadmap to the first release
 
 - [x] **Phase 0:** backend, web page, and Docker
 - [x] **Phase 1:** chat with an AI model
 - [x] **Phase 2:** saved conversations and PDF upload
-- [ ] **Phase 3:** reading PDFs (done) and search in your documents
-- [ ] **Phase 4:** one MCP server for Athena's tools
+- [x] **Phase 3:** reading PDFs, and search in your documents
+- [x] **Phase 4:** one MCP server for Athena's tools
 - [ ] **Phase 5:** answers from your books, with page numbers
 - [ ] **Phase 6:** reliability and backups
 
@@ -135,9 +141,9 @@ Open **http://localhost:5173**. The page updates when you change the code.
 | Part | Now | Planned |
 |---|---|---|
 | Web page | React, TypeScript, Tailwind CSS | |
-| Backend | Python, FastAPI | MCP Python SDK |
-| AI model | GLM-5.3 Flash from Together AI, or OpenAI | OpenAI embeddings |
-| Storage | PostgreSQL, RustFS | Qdrant |
+| Backend | Python, FastAPI, MCP Python SDK | |
+| AI model | GLM-5.3 Flash from Together AI, or OpenAI. OpenAI embeddings | |
+| Storage | PostgreSQL, RustFS, Qdrant | |
 | Runtime | Docker Compose | |
 
 ## Project folders

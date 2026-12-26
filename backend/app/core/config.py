@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     rustfs_url: str = "http://localhost:9002"
     rustfs_secret_key: SecretStr = SecretStr("")
 
+    qdrant_url: str = "http://localhost:6343"
+    qdrant_api_key: SecretStr = SecretStr("")
+
     postgres_host: str = "localhost"
     postgres_port: int = 5433
     postgres_password: SecretStr = SecretStr("")

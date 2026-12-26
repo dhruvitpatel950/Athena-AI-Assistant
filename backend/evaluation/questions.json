@@ -1,0 +1,337 @@
+{
+  "books": {
+    "progit": {
+      "url": "https://github.com/progit/progit2/releases/download/2.1.449/progit.pdf",
+      "sha256": "763ecf202d5cc71895597012d5f5aa2cdd8c147485c3eed87bd299a8ddb11ceb"
+    },
+    "thinkpython2": {
+      "url": "https://greenteapress.com/thinkpython2/thinkpython2.pdf",
+      "sha256": "6033000bac3f9268ad75ee041bf8e5d9a3bc8a33bb156399cbd014918cb59f94"
+    },
+    "thinkstats2": {
+      "url": "https://greenteapress.com/thinkstats2/thinkstats2.pdf",
+      "sha256": "5dbea9094f3606472087e16dc920ae6b87d680f5cff3f3142e6a58a78d9cf567"
+    }
+  },
+  "questions": [
+    {
+      "id": 1,
+      "book": "progit",
+      "kind": "direct",
+      "question": "How does Git notice that the contents of a file were changed or damaged?",
+      "answer": "It saves everything under a SHA-1 checksum of the contents.",
+      "evidence": [
+        {
+          "22": "Everything in Git is checksummed before it is stored"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "book": "progit",
+      "kind": "direct",
+      "question": "When should I not rebase my commits?",
+      "answer": "When they are already shared and other people may have based work on them.",
+      "evidence": [
+        {
+          "106": "Do not rebase commits that exist outside your repository",
+          "109": "If you rebase commits that have already been pushed publicly",
+          "110": "never rebase anything that you’ve pushed somewhere"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "book": "progit",
+      "kind": "code",
+      "question": "I made a typing mistake in my last commit message. Which command fixes it?",
+      "answer": "git commit --amend",
+      "evidence": [
+        {
+          "52": "all you’ll change is your commit message",
+          "249": "If you simply want to modify your last commit message"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "book": "progit",
+      "kind": "code",
+      "question": "What do I write in .gitignore to ignore all PDF files in the doc folder and its subfolders?",
+      "answer": "doc/**/*.pdf",
+      "evidence": [
+        {
+          "39": "doc/**/*.pdf"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "book": "progit",
+      "kind": "similar terms",
+      "question": "What is the difference between git fetch and git pull?",
+      "answer": "Fetch only downloads. Pull downloads and then merges.",
+      "evidence": [
+        {
+          "59": "it doesn’t automatically merge it with any of your work",
+          "100": "essentially a git fetch immediately followed by a git merge",
+          "492": "basically a combination of the git fetch and git merge commands"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "book": "progit",
+      "kind": "similar terms",
+      "question": "What is the difference between git reset --soft, --mixed and --hard?",
+      "answer": "Soft moves the branch. Mixed also resets the index. Hard also resets the working directory.",
+      "evidence": [
+        {
+          "269": "stop here if --soft"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "book": "progit",
+      "kind": "several sections",
+      "question": "Which hook can stop a bad commit on my own computer, and which hook can refuse a push on the server?",
+      "answer": "pre-commit (or commit-msg) on the computer, and pre-receive (or update) on the server.",
+      "evidence": [
+        {
+          "361": "Exiting non-zero from this hook aborts the commit"
+        },
+        {
+          "363": "if it exits non-zero, none of them are accepted"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "book": "progit",
+      "kind": "follow-up",
+      "previous": "What does git reset --hard do?",
+      "query": "How do I recover a commit that I lost with git reset --hard?",
+      "question": "And how do I get the commit back that I lost?",
+      "answer": "Find its SHA-1 with git reflog, then create a branch at that commit.",
+      "evidence": [
+        {
+          "448": "Often, the quickest way is to use a tool called git reflog"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "book": "thinkpython2",
+      "kind": "direct",
+      "question": "How can a function assign a new value to a global variable?",
+      "answer": "Declare it with the global statement inside the function first.",
+      "evidence": [
+        {
+          "132": "To reassign a global variable inside a function you have to declare the global variable",
+          "133": "if you want to reassign the variable, you have to declare it"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "book": "thinkpython2",
+      "kind": "direct",
+      "question": "Why is the recursive fibonacci function so slow, and how can I make it faster?",
+      "answer": "It computes the same values again and again. Keep them in a dictionary (a memo).",
+      "evidence": [
+        {
+          "131": "A previously computed value that is stored for later use is called a memo"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "book": "thinkpython2",
+      "kind": "code",
+      "question": "Why is my list None after t = t.sort()?",
+      "answer": "sort changes the list itself and returns None.",
+      "evidence": [
+        {
+          "114": "If you accidentally write t = t.sort()",
+          "120": "Most list methods modify the argument and return None",
+          "121": "Because sort returns None",
+          "219": "using the result from a list method, like sort, that returns None"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "book": "thinkpython2",
+      "kind": "code",
+      "question": "How do I write a tuple that has only one element?",
+      "answer": "Add a comma at the end: t = 'a',",
+      "evidence": [
+        {
+          "137": "To create a tuple with a single element, you have to include a final comma"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "book": "thinkpython2",
+      "kind": "similar terms",
+      "question": "What is the difference between copy.copy and copy.deepcopy?",
+      "answer": "copy.copy shares the embedded objects. copy.deepcopy copies them too.",
+      "evidence": [
+        {
+          "174": "This operation is called a shallow copy",
+          "175": "deep copy: To copy the contents of an object as well as any embedded objects"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "book": "thinkpython2",
+      "kind": "similar terms",
+      "question": "Two lists have the same elements, but `a is b` is False. Why?",
+      "answer": "They are equivalent, but not identical: they are two different objects.",
+      "evidence": [
+        {
+          "118": "but not identical, because they are not the same object"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "book": "thinkpython2",
+      "kind": "several sections",
+      "question": "How do I write a function that accepts any number of positional arguments and any number of keyword arguments?",
+      "answer": "Use *args for the positional arguments and **kwargs for the keyword arguments.",
+      "evidence": [
+        {
+          "140": "gathers arguments into a tuple",
+          "212": "a function that gathers its arguments into a tuple"
+        },
+        {
+          "213": "To gather keyword arguments, you can use the ** operator"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "book": "thinkpython2",
+      "kind": "follow-up",
+      "previous": "How long does it take to find an item in a long list?",
+      "query": "How long does it take to find a key in a large dictionary?",
+      "question": "And in a dictionary?",
+      "answer": "About the same time for every size, because it uses a hashtable.",
+      "evidence": [
+        {
+          "126": "the in operator takes about the same amount of time no matter how many items",
+          "227": "Python dictionaries are implemented using hashtables"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "book": "thinkstats2",
+      "kind": "direct",
+      "question": "Why do students think that classes are bigger than the average the college reports?",
+      "answer": "Many students sit in each large class, so large classes are counted more often.",
+      "evidence": [
+        {
+          "56": "The number of students who enjoy a small class is small",
+          "57": "If you ask the Dean for the average class size"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "book": "thinkstats2",
+      "kind": "direct",
+      "question": "What is wrong with calling numbers from the phone book to find the average weight of women in a city?",
+      "answer": "Sampling bias: people without a listed number, or with a job, are left out.",
+      "evidence": [
+        {
+          "133": "This problem is called sampling bias"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "book": "thinkstats2",
+      "kind": "direct",
+      "question": "Into which three parts can a time series be divided?",
+      "answer": "Trend, seasonality, and noise.",
+      "evidence": [
+        {
+          "200": "the observed series is the sum of three components"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "book": "thinkstats2",
+      "kind": "table",
+      "question": "How many pregnancies in the NSFG survey ended in a live birth?",
+      "answer": "9,148",
+      "evidence": [
+        {
+          "30": "1 LIVE BIRTH 9148"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "book": "thinkstats2",
+      "kind": "similar terms",
+      "question": "What is the difference between a percentile and a percentile rank?",
+      "answer": "The rank belongs to a value. The percentile is the value at a rank.",
+      "evidence": [
+        {
+          "67": "The difference between “percentile” and “percentile rank” can be confusing",
+          "71": "Given a percentile rank p, computes the corresponding value"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "book": "thinkstats2",
+      "kind": "similar terms",
+      "question": "What is the difference between standard error and standard deviation?",
+      "answer": "Standard deviation is the spread of the measurements. Standard error is the uncertainty of an estimate.",
+      "evidence": [
+        {
+          "132": "People often confuse standard error and standard deviation"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "book": "thinkstats2",
+      "kind": "several sections",
+      "question": "How much longer are pregnancies with a first baby, and could this difference be chance?",
+      "answer": "0.078 weeks, or 13 hours. The p-value is about 0.17, so it could be chance.",
+      "evidence": [
+        {
+          "47": "which works out to 13 hours",
+          "247": "the apparent difference is about 0.078 weeks"
+        },
+        {
+          "142": "The result is about 0.17",
+          "248": "The sum of the tails is 0.168"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "book": "thinkstats2",
+      "kind": "follow-up",
+      "previous": "When does Pearson's correlation work well?",
+      "query": "Which correlation should I use if my data has outliers?",
+      "question": "And if my data has outliers?",
+      "answer": "Use Spearman's rank correlation.",
+      "evidence": [
+        {
+          "121": "Spearman’s rank correlation is an alternative that mitigates the effect of outliers"
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# Only for development: lets the backend and the tests on this machine reach the database and the files.
+# Only for development: lets the backend and the tests on this machine reach the storage services.
 services:
   postgres:
     ports:
@@ -6,3 +6,6 @@ services:
   rustfs:
     ports:
       - "127.0.0.1:9002:9000"
+  qdrant:
+    ports:
+      - "127.0.0.1:6343:6333"

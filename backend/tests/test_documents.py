@@ -1,10 +1,11 @@
 import asyncio
 import io
+from contextlib import suppress
 
 import pytest
 from sqlalchemy import insert, select, update
 
-from app.adapters import files
+from app.adapters import files, search_index
 from app.adapters.database import Document, User
 from app.api import documents as api
 from app.services import documents
@@ -16,8 +17,10 @@ PDF = b"%PDF-1.7 Hello"
 @pytest.fixture(autouse=True)
 def empty_library(db):
     yield
-    for item in files.client.list_objects_v2(Bucket="athena-test").get("Contents", []):
-        files.delete(item["Key"])
+    with suppress(files.client.exceptions.NoSuchBucket):  # before the first upload
+        for item in files.client.list_objects_v2(Bucket="athena-test").get("Contents", []):
+            files.delete(item["Key"])
+    search_index.client.delete_collection("athena-test")
 
 
 def upload(client, content=PDF, name="book.pdf"):

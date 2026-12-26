@@ -12,3 +12,6 @@ __pycache__/
 # Frontend
 node_modules/
 dist/
+
+# Books for the search test
+backend/evaluation/books/

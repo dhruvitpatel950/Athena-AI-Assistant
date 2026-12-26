@@ -79,7 +79,7 @@ def test_reads_a_book_into_chapters_and_chunks(client, db):
 
 
 def test_finds_chapters_by_large_text(client):
-    document = process(client, make_pdf([[(20, "Loops"), *TEXT], TEXT, [(20, "Lists and"), (20, "tuples"), *TEXT]]))
+    document = process(client, make_pdf([[(14, "Loops"), *TEXT], TEXT, [(14, "Lists and"), (14, "tuples"), *TEXT]]))
 
     assert document["structure_source"] == "headings"
     assert [(s["title"], s["page_start"]) for s in document["sections"]] == [("Loops", 1), ("Lists and tuples", 3)]
@@ -175,16 +175,15 @@ def test_text_is_safe_to_store():
 )
 def test_crash_or_endless_extraction_only_fails_the_document(client, monkeypatch, code, limit, reason):
     real = asyncio.create_subprocess_exec
-    monkeypatch.setattr(ingestion, "TIME_LIMIT_SECONDS", limit)
-    monkeypatch.setattr(
-        asyncio, "create_subprocess_exec", lambda *_, **options: real(sys.executable, "-c", code, **options)
-    )
-    document = process(client, BOOK)
+    with monkeypatch.context() as patch:
+        patch.setattr(ingestion, "TIME_LIMIT_SECONDS", limit)
+        patch.setattr(
+            asyncio, "create_subprocess_exec", lambda *_, **options: real(sys.executable, "-c", code, **options)
+        )
+        document = process(client, BOOK)
     assert (document["status"], reason in document["error_message"]) == ("failed", True)
     assert client.get("/health").status_code == 200
 
-    monkeypatch.undo()
-    monkeypatch.setattr(files, "BUCKET", "athena-test")
     path = f"{DOCUMENTS}/{document['id']}/retry"
     assert (client.post(path).status_code, client.post(path).status_code) == (204, 404)
     assert process(client, BOOK)["status"] == "ready"

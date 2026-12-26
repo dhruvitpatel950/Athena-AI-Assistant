@@ -72,7 +72,7 @@ function Report({ total, days }: CostReport) {
           <dd className="mt-1 text-[22px] leading-7 tracking-[-0.01em]">{dollars.format(total.full_price_usd)}</dd>
         </div>
         <div>
-          <dt className="text-[13px] text-muted">Answers</dt>
+          <dt className="text-[13px] text-muted">Requests</dt>
           <dd className="mt-1 text-[22px] leading-7 tracking-[-0.01em]">{count.format(total.calls)}</dd>
         </div>
       </dl>
@@ -80,10 +80,10 @@ function Report({ total, days }: CostReport) {
       {total.unknown_calls > 0 && (
         <p className="mt-4 max-w-prose text-[13px] leading-5 text-soft">
           <span className="text-ink">
-            {count.format(total.unknown_calls)} {total.unknown_calls === 1 ? 'answer is' : 'answers are'}{' '}
+            {count.format(total.unknown_calls)} {total.unknown_calls === 1 ? 'request is' : 'requests are'}{' '}
             not in the total.
           </span>{' '}
-          The cost is unknown when an answer is stopped, fails, or uses a model without a saved
+          The cost is unknown when a request is stopped, fails, or uses a model without a saved
           price.
         </p>
       )}
@@ -98,7 +98,7 @@ function Report({ total, days }: CostReport) {
               <th scope="col" className="text-left">
                 Day (UTC)
               </th>
-              <th scope="col">Answers</th>
+              <th scope="col">Requests</th>
               <th scope="col">Input tokens</th>
               <th scope="col">From cache</th>
               <th scope="col">Output tokens</th>

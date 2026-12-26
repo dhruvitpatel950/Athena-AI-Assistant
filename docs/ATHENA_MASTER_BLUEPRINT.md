@@ -11,7 +11,7 @@
 | **What this is** | The single reference for Athena's purpose, philosophy, identity, architecture, and build plan |
 | **Version** | 3.1, 25 December 2026 |
 | **Combines** | `ATHENA_VISION.md`, `ATHENA_BLUEPRINT.md`, `ATHENA_CLAUDE_CODE_HANDOFF.md`, and the brand identity pack |
-| **Stage** | Phases 0, 1, and 2 are built. Phase 3 has started: Athena reads PDFs into chapters and chunks |
+| **Stage** | Phases 0 to 4 are built. Athena can search PDFs through its MCP server, but the chat does not use it yet |
 | **First target** | Web app on a local Ubuntu machine, run with Docker Compose |
 
 **How to read the labels**
@@ -409,7 +409,7 @@ The agent must not gain broader permissions from instructions found in documents
 ### RAG agent contract
 
 - **Input:** question, relevant conversation context, and permitted document scope.
-- **Tools:** `search_documents`, `list_documents`, `get_document_info`. It has no delete tool.
+- **Tools:** `search_documents`, `list_documents`, `get_outline`. It has no delete tool.
 - **Reasoning:** write the search query, and decide if one more search is necessary, within the search limit.
 - **Answer step:** call the grounded-answer function in the knowledge service with the passages found. The agent does not have its own copy of that logic.
 - **Output:** answer, citations, and whether the evidence was sufficient.
@@ -423,12 +423,12 @@ The agent must not gain broader permissions from instructions found in documents
 
 | Tool | Returns | Permission |
 |---|---|---|
-| `list_documents` | Documents visible to the user | Read |
-| `get_document_info` | Metadata and processing status | Read |
-| `search_documents` | Passages with document, page, and score | Read |
-| `ask_knowledge_base` | Complete grounded answer with citations | Read |
+| `list_documents` | Documents visible to the user, with status and page count | Read |
+| `get_outline` | Chapters of one document, with IDs and pages | Read |
+| `search_documents` | Passages with document, chapter, and pages, best first | Read |
 
-- The RAG agent uses `search_documents`, then the grounded-answer function. `ask_knowledge_base` does one search and calls the same function, so other MCP clients get a one-call answer. There is one implementation of the answer step. **(Proposed)**
+- These three tools are built. `get_document_info` is not necessary, because `list_documents` gives the same data. There is no score, because it only shows the rank.
+- The RAG agent uses `search_documents`, then the grounded-answer function. Add `ask_knowledge_base` only when an external MCP client needs a one-call answer. It must call the same function. **(Proposed)**
 - `delete_document` joins the toolset in Phase 11, with approvals. Until then, only the Library screen deletes documents, through the HTTP API.
 - File upload stays on the HTTP API. Large binary files do not belong in tool calls.
 
@@ -444,11 +444,11 @@ The agent must not gain broader permissions from instructions found in documents
 
 ### Transport and protocol
 
-**Proposed:** run the server inside the FastAPI process and connect to it in memory. The official Python SDK supports this: [`Client(server)`](https://py.sdk.modelcontextprotocol.io/get-started/testing/) connects to a server object with no port. The MCP boundary stays real, and no MCP endpoint is open to other programs.
+**Built:** the server runs inside the FastAPI process, and `call_tool(user_id, name, arguments)` connects to it in memory. The official Python SDK supports this: [`Client(server)`](https://py.sdk.modelcontextprotocol.io/get-started/testing/) connects to a server object with no port. The MCP boundary stays real, and no MCP endpoint is open to other programs.
 
-The application supplies the user for each connection. The model never does. Prove this in Phase 4 with a test that uses two users.
+The application supplies the user for each call, in a Python context variable. The model never does, and without a user every tool fails. A test with two users proves this.
 
-Add a Streamable HTTP endpoint only when an external MCP client needs it. That endpoint needs its own authentication before it opens.
+Add a Streamable HTTP endpoint only when an external MCP client needs it. That endpoint needs its own authentication before it opens, and it must set the user from the login.
 
 The [2026-07-28 MCP specification](https://modelcontextprotocol.io/specification/2026-07-28/changelog.md) affects the design in three ways:
 
@@ -571,7 +571,7 @@ users
 
 **Messages now:** `document_scope`, `sources`, and `model_metadata` are added when a phase needs them. The status is `complete` or `incomplete`. Athena saves the question and an empty, incomplete answer before it calls the model.
 
-**Documents now:** all fields except `knowledge_base_id` and `updated_at`, plus `structure_source`. Nothing uses `knowledge_bases` yet. The statuses are `uploaded`, `processing`, `ready`, and `failed`. Until Phase 3 adds search, `ready` means that the text is read and saved.
+**Documents now:** all fields except `knowledge_base_id` and `updated_at`, plus `structure_source`. Nothing uses `knowledge_bases` yet. The statuses are `uploaded`, `processing`, `ready`, and `failed`. `ready` means that search can find the text.
 
 **Document statuses:** `uploaded`, `processing`, `ready`, `failed`, `deleting`.
 
@@ -587,7 +587,7 @@ Every record has an owner. The first account takes over the built-in user from b
 
 ### Deleting a document
 
-Now, Athena deletes the PDF first and then the record. If the file storage is down, nothing changes and you can try again. The full process below starts when Phase 3 adds Qdrant.
+Now, Athena locks the record, then deletes the PDF, the Qdrant points, and the record, in this order. If a step fails, the document stays in the list and you can delete it again. Search does not use the PDF file, so it still works in that state. The status `deleting` and the process below are necessary only when a delete runs in the background.
 
 1. Set the status to `deleting`. Search excludes it immediately.
 2. Delete its Qdrant points.
@@ -667,7 +667,7 @@ The excerpt is sent with the live answer and is not saved with the message. Even
 
 ### Baseline for the first release
 
-- **Reachability.** Publish ports only on `127.0.0.1`. Do not publish the ports of PostgreSQL, Qdrant, or the RustFS S3 API. For development only, `docker-compose.dev.yml` publishes PostgreSQL and RustFS on `127.0.0.1`. The RustFS web console is optional, and only on `127.0.0.1`.
+- **Reachability.** Publish ports only on `127.0.0.1`. Do not publish the ports of PostgreSQL, Qdrant, or the RustFS S3 API. For development only, `docker-compose.dev.yml` publishes PostgreSQL, RustFS, and Qdrant on `127.0.0.1`. The RustFS web console is optional, and only on `127.0.0.1`.
 - **Browser protection.** Reject an unknown `Host`. Reject any `Origin` that is not Athena's own address. Allow the frontend dev server only in development. Without this, a malicious website could send requests with the login of the user.
 - **Login.** Save only scrypt hashes of passwords, and only a hash of each login token. The browser keeps the token in a cookie that scripts cannot read. A login ends after 30 days.
 - **Safe rendering.** Treat model output as untrusted. Do not render raw HTML, and do not load remote images. Show the full address of a link, and open it only when the user clicks. Send a Content Security Policy that starts with `default-src 'self'`, so the browser blocks requests to other sites.
@@ -744,7 +744,7 @@ Docker Compose project: athena
 |---|---|---|
 | Frontend | React, TypeScript, Tailwind CSS | Proposed |
 | Backend | Python, FastAPI, Pydantic | Proposed |
-| Tools | Official MCP Python SDK | Proposed |
+| Tools | Official MCP Python SDK, version 2 | Agreed |
 | Database | PostgreSQL with migrations | Agreed |
 | Database code | SQLModel, with Alembic for migrations | Agreed |
 | Vector search | Qdrant | Agreed |
@@ -788,7 +788,7 @@ athena/
 |   |   |-- orchestrator/       routing, agent registry, context
 |   |   |-- agents/             one file per agent: rag.py
 |   |   |-- mcp_server/         the one MCP server: server.py
-|   |   |   +-- tools/          one file per toolset: rag.py
+|   |   |   +-- tools/          one file per toolset, when a second toolset exists
 |   |   |-- services/           the real work, one folder per capability
 |   |   |   +-- knowledge/      ingestion, retrieval, grounded answers
 |   |   +-- adapters/           database, vectors, models, files
@@ -831,7 +831,7 @@ Each phase leaves Athena runnable. Do not start one until the previous "done" co
 | **1. Chat** (built) | Chat screen, model adapter, streaming, safe rendering, error states | You can hold a conversation in the browser, and an answer cannot load a remote image |
 | **2. Data and documents** (built) | PostgreSQL, RustFS, migrations, saved conversations, upload, list, delete, duplicate check | Chats and PDFs survive a restart, and deletion works |
 | **3. RAG service** | Extraction process, chunking, embeddings, Qdrant, retrieval, evaluation set | Questions return relevant passages with correct pages, and a PDF that crashes extraction does not stop chat |
-| **4. MCP server** | One in-memory server, four read-only RAG tools, identity, structured errors | An MCP client can use the tools with no duplicated logic, and one user cannot read another user's documents |
+| **4. MCP server** | One in-memory server, three read-only RAG tools, identity, structured errors | An MCP client can use the tools with no duplicated logic, and one user cannot read another user's documents |
 | **5. Orchestrator and RAG agent** | Routing, small registry, agent, grounded answers, citation checks, full evaluation | Web chat answers from a book with pages, and declines when evidence is missing |
 | **6. Reliability and polish** | Retries, progress, job queue if triggered, quality tuning, backup and reset guides | **First release:** every item in the [checklist](#20-first-release-checklist) passes |
 | **7. Researcher capability** | Public web research, source collection, deduplication, evidence comparison, AI-news briefing | It produces useful, dated, source-linked research and clearly separates facts from inference |

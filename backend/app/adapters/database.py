@@ -153,6 +153,9 @@ class Chunk(SQLModel, table=True):
     page_end: int
     text: str = Field(sa_type=Text)
 
+    document: Document = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
+    section: Section | None = Relationship(sa_relationship_kwargs={"lazy": "selectin"})
+
 
 # shortcut: a new connection for each use, add a pool when many people use Athena at the same time
 engine = create_async_engine(

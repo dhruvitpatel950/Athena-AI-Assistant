@@ -12,11 +12,15 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Add POSTGRES_PASSWORD to .env, see .env.example}
       RUSTFS_URL: http://rustfs:9000
       RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Add RUSTFS_SECRET_KEY to .env, see .env.example}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?Add QDRANT_API_KEY to .env, see .env.example}
     depends_on:
       postgres:
         condition: service_healthy
-      # Not "healthy": chat must also work when the file storage does not.
+      # Not "healthy": chat must also work when the file storage or the search index does not.
       rustfs:
+        condition: service_started
+      qdrant:
         condition: service_started
     ports:
       # Only this machine can reach it: there is no HTTPS, and anyone can create an account.
@@ -59,6 +63,23 @@ services:
       start_period: 30s
       start_interval: 1s
 
+  # The search index. No ports here: only Athena can reach it.
+  qdrant:
+    image: qdrant/qdrant:v1.20.4-unprivileged
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Add QDRANT_API_KEY to .env, see .env.example}
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    healthcheck:
+      # The image has no curl.
+      test: ["CMD", "bash", "-c", ": > /dev/tcp/127.0.0.1/6333"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
 volumes:
   postgres-data:
   rustfs-data:
+  qdrant-data:
