@@ -31,6 +31,18 @@ def save(key: str, file: BinaryIO) -> None:
         client.put_object(Bucket=BUCKET, Key=key, Body=file)
 
 
+def load(key: str, target: BinaryIO) -> bool:
+    """Copy a stored file into an open file. Return False if it does not exist."""
+    try:
+        client.download_fileobj(BUCKET, key, target)
+    except ClientError as error:
+        if error.response["Error"]["Code"] in ("404", "NoSuchKey", "NoSuchBucket"):
+            return False
+        raise
+    target.flush()
+    return True
+
+
 def delete(key: str) -> None:
     """Delete a file. A file that does not exist is not an error."""
     client.delete_object(Bucket=BUCKET, Key=key)

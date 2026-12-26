@@ -1,6 +1,6 @@
 # Athena Knowledge System
 
-**Status:** Proposed design, version 1.2, 25 December 2026. No code exists yet.
+**Status:** Version 1.3, 26 December 2026. Built: text, chapters, and chunks. Not built: embeddings, search, and everything after them.
 
 This document describes how Athena turns PDFs into searchable knowledge, and how it answers questions from them. The [master blueprint](./ATHENA_MASTER_BLUEPRINT.md) describes the rest of Athena.
 
@@ -58,18 +58,30 @@ The master blueprint defines validation, the separate extraction process, attemp
 Use the first method that gives a valid result:
 
 1. **PDF outline.** Read the bookmarks in the file.
-2. **Heading rules.** Look for patterns such as "Chapter 4" and for larger text.
+2. **Large text.** A chapter starts on a page whose first line is large, at least 1.5 times the normal text. The most common large size is the limit.
 3. **None.** Save no sections. Tell the user that chapters are not available. Search still works.
 
 A result is valid when it has at least two sections, all pages exist, and the start pages are in order. Do not use an LLM for this step.
 
 Save the method in `structure_source`, and show it in the Library. The user can then see why a book has no chapters.
 
+**Test result, 26 December 2026.** Three free books, with their bookmarks as the correct answer:
+
+| Book | Pages | Real chapters found by large text | Extra entries |
+|---|---|---|---|
+| Pro Git | 501 | 22 of 22 | 0 |
+| Think Python 2 | 244 | 22 of 22 | 4: two title pages, contents, index |
+| Think Stats 2 | 264 | 16 of 16 | 3: two title pages, contents |
+
+All three books are about programming and have clear chapter pages. Test your own books too.
+
+Athena saves only chapters, not the smaller parts inside them. If the bookmarks group chapters into parts ("Part I"), it saves the parts and their chapters.
+
 **Known limit:** an outline can give only a page, not a position on that page. If a chapter starts in the middle of a page, some text on that page can go to the wrong chapter.
 
 ### Chunk
 
-- Start with 500 to 800 tokens, and 80 to 120 tokens of overlap.
+- Start with 2,600 characters and 400 characters of overlap. In the three test books, this is about 610 tokens for a typical chunk, and 1,320 for the largest. Characters need no tokenizer.
 - A chunk does not cross a chapter boundary.
 - Each chunk keeps its page numbers and its section.
 - Text outside all sections, such as a preface, has no section.
@@ -97,13 +109,13 @@ Qdrant can be rebuilt from PostgreSQL. These are additions to the tables in the 
 
 | Table | Fields |
 |---|---|
-| `documents` | Add `structure_source`, `processing_version` |
-| `sections` (new) | `id`, `document_id`, `parent_id`, `title`, `level`, `position`, `page_start`, `page_end`, `summary`, `summary_pages`, `summary_model` |
+| `documents` | Add `structure_source`. Add `processing_version` when the settings change for the first time |
+| `sections` (new) | `id`, `document_id`, `title`, `page_start`, `page_end`. R2 adds the summary fields |
 | `chunks` | Add `section_id` (can be empty) |
 | Qdrant point | Add `section_id`, for searches in one section |
 
-- `sections` holds the hierarchy and the summaries. A separate summary table is not necessary.
-- The book is the top section, with `level` 0. It holds the book summary. A document always has this row, also when no chapters were found.
+- `sections` holds the chapters, and later their summaries. A separate summary table is not necessary.
+- R2 decides where to save the book summary. This does not need the PDF again.
 - Deleting a document deletes its sections, summaries, chunks, and Qdrant points.
 - There is no paragraph level, because chunks already have that function.
 - Create `sections` in Phase 3, although R2 adds the summaries. If you add it later, you must process every book again.
@@ -241,7 +253,7 @@ If hybrid search does not help, remove the keyword search. That makes the system
 
 | Decision | Recommendation | Needed by |
 |---|---|---|
-| Evaluation books | Two or three real books, at least one without bookmarks | Start of Phase 3 |
+| Evaluation books | Pro Git, Think Python 2, and Think Stats 2 (free to download), or your own books | Before search |
 | Summary model | The cheapest model that passes the 10 questions for R2 | R2 |
 
-**First step in Phase 3:** test chapter detection on the real books. The result can change this plan.
+**Next step in Phase 3:** write the 24 questions, then build embeddings and search.

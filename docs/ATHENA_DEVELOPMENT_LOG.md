@@ -6,6 +6,23 @@ What was built, why, what failed, and what is still unverified. Git shows the co
 
 ---
 
+## 2026-12-26: New design and logo
+
+- **Built:** a new neutral design for all screens, in the style of a Mac app. It follows the light or dark setting of the system. A simple one-color owl replaces the detailed owl and crescent.
+- **Decided:** no accent color, and one font (Inter). The brand pack no longer applies.
+- **Tested:** every screen in Chrome with sample data, in light and dark, and on phone widths of 390 and 320 px.
+
+## 2026-12-26: Athena reads PDFs (Phase 3, part 1)
+
+- **Built:** after an upload, Athena reads the PDF, finds its chapters, and saves its text in chunks. The Library shows the chapters, or the reason for a failure and a **Try again** button. Nothing leaves the machine yet.
+- **Decided:** use PDFium (`pypdfium2`) and not PyMuPDF. The text and the speed are the same, and the license is simpler for a public repository.
+- **Decided:** read each PDF in a separate process with a limit of 10 minutes, 2 GB of memory, and 2,000 pages. This process gets no keys.
+- **Decided:** save only chapters, without the smaller parts inside them. Leave out `knowledge_bases` until a second one is necessary.
+- **Learned:** without bookmarks, the size of the first line on a page finds the chapters. It found every chapter in three books.
+- **Tested:** 91 backend and 10 frontend tests, and the full Docker setup in Chrome with real books. After a forced stop during the work, Athena continued by itself. While it read 1,503 pages, a typical request took 27 ms.
+- **Known limit:** repeated page headers stay in the text. Remove them only if they make search worse.
+- **Known limit:** if a chapter starts in the middle of a page, the text above it goes to the new chapter.
+
 ## 2026-12-26: PDF upload with RustFS
 
 - **Built:** a Library screen to upload, list, and delete PDFs. RustFS 1.1.0 holds the files, and PostgreSQL holds the list. This completes Phase 2.

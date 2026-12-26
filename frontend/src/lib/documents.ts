@@ -3,6 +3,11 @@ export type Document = {
   original_filename: string
   file_size: number
   created_at: string
+  status: 'uploaded' | 'processing' | 'ready' | 'failed'
+  error_message: string | null
+  page_count: number | null
+  structure_source: 'outline' | 'headings' | null
+  sections: { title: string; page_start: number; page_end: number }[]
 }
 
 const MAX_BYTES = 100 * 1024 * 1024
@@ -28,6 +33,10 @@ export async function uploadDocument(file: File): Promise<boolean> {
 }
 
 export const deleteDocument = (id: number) => request(`/${id}`, { method: 'DELETE' })
+
+export const retryDocument = (id: number) => request(`/${id}/retry`, { method: 'POST' })
+
+export const isWaiting = ({ status }: Document) => status === 'uploaded' || status === 'processing'
 
 export const fileSize = (bytes: number) =>
   bytes < 1024 * 1024

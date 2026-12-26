@@ -18,24 +18,24 @@ export default function Dashboard() {
   useEffect(load, [])
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 md:px-8 md:py-10">
-      <h1 className="font-display text-3xl font-medium">Costs</h1>
+    <main className="mx-auto max-w-[800px] px-4 py-6 md:px-8 md:py-10">
+      <h1 className="title">Costs</h1>
       {failed ? (
         <div
           role="alert"
-          className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel py-3 pr-3 pl-4"
+          className="notice mt-6"
         >
           <p>Athena could not load the costs. Check that its database is running.</p>
-          <button type="button" onClick={load} className="button bg-surface">
+          <button type="button" onClick={load} className="button">
             Try again
           </button>
         </div>
       ) : !report ? (
-        <p role="status" className="mt-2 text-soft">
+        <p role="status" className="mt-1.5 text-sm text-soft">
           Loading
         </p>
       ) : report.days.length === 0 ? (
-        <p className="mt-2 text-soft">No costs yet. They appear here after your first question.</p>
+        <p className="mt-1.5 text-sm text-soft">No costs yet. They appear here after your first question.</p>
       ) : (
         <Report {...report} />
       )}
@@ -55,29 +55,29 @@ function Report({ total, days }: CostReport) {
 
   return (
     <>
-      <p className="mt-2 text-soft">
+      <p className="mt-1.5 text-sm text-soft">
         What Athena has spent on AI models since {date.format(new Date(days.at(-1)!.day))}
       </p>
 
-      <dl className="mt-8 flex flex-wrap items-baseline-last gap-x-14 gap-y-6 tabular-nums">
+      <dl className="group-box mt-6 grid tabular-nums sm:grid-cols-3 max-sm:divide-y sm:divide-x divide-line *:px-5 *:py-4">
         <div>
-          <dt className="text-sm text-soft">You paid</dt>
-          <dd className="mt-2 font-display text-5xl font-medium tracking-tight max-sm:text-4xl">
+          <dt className="text-[13px] text-muted">You paid</dt>
+          <dd className="mt-1 text-[22px] leading-7 font-semibold tracking-[-0.01em]">
             {dollars.format(total.paid_usd)}
           </dd>
         </div>
         <div>
-          <dt className="text-sm text-soft">Full price, without caching</dt>
-          <dd className="mt-2 text-xl">{dollars.format(total.full_price_usd)}</dd>
+          <dt className="text-[13px] text-muted">Full price, without caching</dt>
+          <dd className="mt-1 text-[22px] leading-7 tracking-[-0.01em]">{dollars.format(total.full_price_usd)}</dd>
         </div>
         <div>
-          <dt className="text-sm text-soft">Answers</dt>
-          <dd className="mt-2 text-xl">{count.format(total.calls)}</dd>
+          <dt className="text-[13px] text-muted">Answers</dt>
+          <dd className="mt-1 text-[22px] leading-7 tracking-[-0.01em]">{count.format(total.calls)}</dd>
         </div>
       </dl>
 
       {total.unknown_calls > 0 && (
-        <p className="mt-6 max-w-prose text-sm leading-6 text-soft">
+        <p className="mt-4 max-w-prose text-[13px] leading-5 text-soft">
           <span className="text-ink">
             {count.format(total.unknown_calls)} {total.unknown_calls === 1 ? 'answer is' : 'answers are'}{' '}
             not in the total.
@@ -89,11 +89,11 @@ function Report({ total, days }: CostReport) {
 
       <CostChart days={days} dollars={dollars} date={date} />
 
-      <h2 className="mt-12 font-display font-medium">Every day</h2>
-      <div className="mt-3 overflow-x-auto" role="region" aria-label="Cost for each day" tabIndex={0}>
-        <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">
+      <h2 className="mt-10 text-[15px] font-semibold">Every day</h2>
+      <div className="group-box mt-3 overflow-x-auto" role="region" aria-label="Cost for each day" tabIndex={0}>
+        <table className="w-full text-right text-[13px] whitespace-nowrap tabular-nums">
           <thead className="text-muted">
-            <tr className="border-b border-line *:h-10 *:px-3 *:font-normal *:first:pl-0 *:last:pr-0">
+            <tr className="border-b border-line *:h-9 *:px-3 *:font-normal *:first:pl-4 *:last:pr-4">
               <th scope="col" className="text-left">
                 Day (UTC)
               </th>
@@ -109,7 +109,7 @@ function Report({ total, days }: CostReport) {
             {days.map((day) => (
               <tr
                 key={day.day}
-                className="border-b border-line *:h-11 *:px-3 *:first:pl-0 *:last:pr-0 last:border-0"
+                className="border-b border-line *:h-10 *:px-3 *:first:pl-4 *:last:pr-4 last:border-0"
               >
                 <th scope="row" className="text-left font-normal text-ink">
                   {date.format(new Date(day.day))}
@@ -126,7 +126,7 @@ function Report({ total, days }: CostReport) {
         </table>
       </div>
 
-      <p className="mt-6 max-w-prose text-sm leading-6 text-muted">
+      <p className="mt-5 max-w-prose text-[13px] leading-5 text-muted">
         Athena calculates these costs from the tokens that the AI provider reports and its standard
         prices. They are not your bill, and they do not include tax.
       </p>

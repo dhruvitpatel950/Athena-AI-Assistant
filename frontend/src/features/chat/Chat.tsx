@@ -1,13 +1,12 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { ChatError, getConversation, type Message, streamChat } from '../../lib/chat'
-import Crescent from '../../components/Crescent'
 import Icon from '../../components/Icon'
+import Mark from '../../components/Mark'
 import Answer from './Answer'
 
-const column = 'mx-auto w-full max-w-3xl px-4'
-const answerRow = 'grid grid-cols-[18px_minmax(0,1fr)] gap-x-3'
+const column = 'mx-auto w-full max-w-[720px] px-4'
 const roundButton =
-  'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary text-background transition-colors hover:bg-blue-300 disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted'
+  'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-sheet transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:bg-fill-strong disabled:text-muted disabled:opacity-100 max-md:size-10'
 
 type Props = {
   id: number | null // empty until Athena saves the first message
@@ -104,16 +103,10 @@ export default function Chat({ id, onStarted }: Props) {
       <h1 className="sr-only">Chat</h1>
       {empty ? (
         <div className={`${column} pb-6`}>
-          {/* The blend hides the dark background of the preview image. Remove it when the SVG logo exists. */}
-          <img
-            src="/brand/athena-logo.png"
-            alt=""
-            className="-ml-4 h-[180px] w-[176px] object-cover object-[50%_0%] mask-x-from-80% mask-y-from-90% mix-blend-lighten [object-view-box:inset(0_32%_31%_29%)]"
-          />
-          <h2 className="mt-6 font-display text-3xl font-medium">Ask Athena</h2>
-          <p className="mt-3 max-w-lg leading-6 text-soft">
-            Athena runs on this machine and answers with an online AI model. It cannot read your
-            documents or search the web yet.
+          <Mark className="-ml-0.5 size-10" />
+          <h2 className="title mt-5">Ask Athena</h2>
+          <p className="mt-2 text-[15px] leading-6 text-soft">
+            It cannot read your documents or search the web yet.
           </p>
         </div>
       ) : (
@@ -122,7 +115,7 @@ export default function Chat({ id, onStarted }: Props) {
           onScroll={({ currentTarget: el }) => {
             followAnswer.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
           }}
-          className="flex-1 overflow-y-auto py-8"
+          className="flex-1 overflow-y-auto py-8 [scrollbar-gutter:stable_both-edges]"
         >
           <div className={`${column} flex flex-col gap-8`}>
             {loading && !error && (
@@ -133,38 +126,30 @@ export default function Chat({ id, onStarted }: Props) {
 
             {messages.map((message, index) =>
               message.role === 'user' ? (
-                <section key={index} className="max-w-[85%] self-end rounded-xl bg-surface px-4 py-3">
+                <section key={index} className="max-w-[85%] self-end rounded-[18px] bg-fill px-4 py-2.5">
                   <h2 className="sr-only">You</h2>
-                  <p className="leading-6 wrap-break-word whitespace-pre-wrap">{message.content}</p>
+                  <p className="text-[15px] leading-6 wrap-break-word whitespace-pre-wrap">{message.content}</p>
                 </section>
               ) : (
-                <section key={index} className={answerRow}>
+                <section key={index}>
                   <h2 className="sr-only">Athena</h2>
-                  <div className="pt-[5px]">
-                    <Crescent working={!!request && index === messages.length - 1} />
-                  </div>
                   <Answer content={message.content} />
                 </section>
               ),
             )}
 
             {waiting && (
-              <div className={answerRow}>
-                <div className="pt-[5px]">
-                  <Crescent working />
-                </div>
-                <p className="leading-7 text-soft">Thinking</p>
-              </div>
+              <p className="animate-pulse text-[15px] leading-6 text-muted motion-reduce:animate-none">Thinking</p>
             )}
 
             {error && (
               <div
                 role="alert"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel py-3 pr-3 pl-4"
+                className="notice"
               >
                 <p>{error.message}</p>
                 {error.retryable && (
-                  <button type="button" onClick={loading ? load : retry} className="button bg-surface">
+                  <button type="button" onClick={loading ? load : retry} className="button">
                     Try again
                   </button>
                 )}
@@ -179,7 +164,7 @@ export default function Chat({ id, onStarted }: Props) {
       </p>
 
       <form onSubmit={send} className={`${column} pb-4`}>
-        <div className="flex items-end gap-2 rounded-2xl border border-line bg-panel p-2 transition-colors focus-within:border-primary">
+        <div className="flex items-end gap-2 rounded-[22px] border border-line bg-raised p-1.5 shadow-field transition-colors focus-within:border-ink/35">
           <textarea
             ref={input}
             value={draft}
@@ -190,7 +175,7 @@ export default function Chat({ id, onStarted }: Props) {
             autoFocus
             rows={1}
             maxLength={50000}
-            className="field-sizing-content max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 leading-6 outline-none placeholder:text-muted"
+            className="field-sizing-content max-h-48 min-h-8 flex-1 resize-none bg-transparent px-3 py-1 text-[15px] leading-6 max-md:py-2 max-md:text-base outline-none placeholder:text-muted"
           />
           {request ? (
             <button type="button" onClick={() => request.abort()} aria-label="Stop" title="Stop" className={roundButton}>
@@ -202,7 +187,7 @@ export default function Chat({ id, onStarted }: Props) {
             </button>
           )}
         </div>
-        <p className="mt-3 px-2 text-xs text-muted">
+        <p className="mt-2.5 text-center text-xs text-muted">
           Your messages go to an online AI provider. Athena can make mistakes.
         </p>
       </form>

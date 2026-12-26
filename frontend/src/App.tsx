@@ -1,5 +1,6 @@
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import Icon from './components/Icon'
+import Mark from './components/Mark'
 import Chat from './features/chat/Chat'
 import Dashboard from './features/dashboard/Dashboard'
 import Library from './features/library/Library'
@@ -84,34 +85,36 @@ export default function App() {
         open(path)
       },
       className:
-        'flex h-9 min-w-0 items-center gap-2.5 rounded-lg px-3 text-sm text-soft transition-colors hover:text-ink aria-[current]:bg-panel aria-[current]:text-ink',
+        'flex h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-[13px] text-soft transition-colors hover:bg-fill aria-[current]:bg-fill-strong aria-[current]:font-medium aria-[current]:text-ink max-md:h-10 max-md:text-sm',
     }
   }
 
+  // Larger screens show the list of chats, so mark only the open chat there.
+  const chatLink = link(chatPath(chat.id), screen === 'chat')
+
   return (
-    <div className="flex h-dvh flex-col bg-background text-ink md:flex-row">
+    <div className="flex h-dvh flex-col bg-window text-ink md:flex-row">
       <title>{titles[screen]}</title>
 
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-deep px-3 md:h-auto md:w-60 md:flex-col md:items-stretch md:gap-6 md:border-r md:border-b-0 md:py-4">
-        <div className="flex items-center gap-2.5 md:px-2">
-          <img src="/brand/athena-icon.png" alt="Athena" width={28} height={28} className="size-7 rounded-md" />
-          <span aria-hidden="true" className="hidden font-display font-medium md:inline">
-            Athena
-          </span>
+      <header className="flex h-14 shrink-0 items-center gap-2 px-3 md:relative md:h-auto md:w-60 md:flex-col md:items-stretch md:gap-5 md:pt-4 md:pb-2">
+        <div className="flex items-center gap-2 md:h-8 md:px-2">
+          <Mark className="size-5" />
+          <span className="text-[15px] font-semibold tracking-[-0.01em] max-md:sr-only">Athena</span>
         </div>
 
         <button
           type="button"
           onClick={newChat}
-          className="button order-last ml-auto bg-transparent md:order-none md:ml-0 md:justify-start"
+          aria-label="New chat"
+          title="New chat"
+          className="icon-button order-last md:absolute md:top-4 md:right-3 md:order-none"
         >
-          <Icon name="plus" />
-          <span className="max-md:sr-only">New chat</span>
+          <Icon name="compose" />
         </button>
 
         {/* A phone has no space for the icons. */}
         <nav aria-label="Screens" className="flex gap-0.5 max-md:*:px-2 max-md:[&_svg]:hidden md:flex-col">
-          <a {...link(chatPath(chat.id), screen === 'chat')}>
+          <a {...chatLink} className={`${chatLink.className} ${chat.id ? 'md:not-hover:bg-transparent!' : ''}`}>
             <Icon name="chat" />
             Chat
           </a>
@@ -125,7 +128,7 @@ export default function App() {
           </a>
         </nav>
 
-        <button type="button" popoverTarget="chat-list" className="button bg-transparent md:hidden">
+        <button type="button" popoverTarget="chat-list" className="icon-button ml-auto md:hidden">
           <Icon name="list" />
           <span className="sr-only">Saved chats</span>
         </button>
@@ -135,20 +138,20 @@ export default function App() {
           id="chat-list"
           popover="auto"
           aria-labelledby="chat-list-title"
-          className="inset-x-3 top-16 bottom-auto m-0 max-h-[70dvh] w-auto overflow-y-auto rounded-xl border border-line bg-panel p-2 text-ink md:static md:block md:max-h-none md:min-h-0 md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:p-0"
+          className="inset-x-3 top-16 bottom-auto m-0 max-h-[70dvh] w-auto overflow-y-auto rounded-xl border border-line bg-raised p-2 text-ink shadow-field md:static md:block md:max-h-none md:min-h-0 md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none"
         >
-          <h2 id="chat-list-title" className="px-3 pb-2 text-xs text-muted">
+          <h2 id="chat-list-title" className="px-2 pb-1.5 text-xs font-medium text-muted">
             Saved chats
           </h2>
           {listFailed ? (
-            <div className="px-3 text-sm text-soft">
+            <div className="px-2 text-[13px] leading-5 text-soft">
               <p>Athena could not load your chats.</p>
               <button type="button" onClick={loadList} className="button mt-3">
                 Try again
               </button>
             </div>
           ) : conversations.length === 0 ? (
-            <p className="px-3 text-sm text-muted">No chats yet</p>
+            <p className="px-2 text-[13px] text-muted">No chats yet</p>
           ) : (
             <ul className="flex flex-col gap-0.5">
               {conversations.map((conversation) => (
@@ -161,7 +164,7 @@ export default function App() {
                     onClick={() => remove(conversation)}
                     aria-label={`Delete ${conversation.title}`}
                     title="Delete"
-                    className="absolute top-0.5 right-0.5 flex size-8 cursor-pointer items-center justify-center rounded-md text-muted transition-colors group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-fine:opacity-0"
+                    className="icon-button absolute top-0 right-0 hover:bg-transparent group-hover:opacity-100 focus-visible:opacity-100 pointer-fine:opacity-0"
                   >
                     <Icon name="delete" />
                   </button>
@@ -172,7 +175,7 @@ export default function App() {
         </nav>
       </header>
 
-      <div className="relative min-h-0 min-w-0 flex-1">
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-sheet max-md:border-t max-md:border-line md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:shadow-sheet">
         {/* The chat stays in the page, so its messages and scroll position are not lost. */}
         <div className={`absolute inset-0 ${screen === 'chat' ? '' : 'invisible'}`}>
           <Chat key={chat.number} id={chat.id} onStarted={started} />

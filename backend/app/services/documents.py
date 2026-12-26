@@ -5,11 +5,12 @@ from uuid import uuid4
 
 from anyio.to_thread import run_sync
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import select
+from sqlmodel import select, update
 
 from app.adapters import database, files
 from app.adapters.database import Document
 from app.services.conversations import OWNER_ID
+from app.services.knowledge import ingestion
 
 
 class NotFound(Exception):
@@ -48,6 +49,7 @@ async def add(name: str, size: int, file: BinaryIO) -> tuple[Document, bool]:
         storage_key=f"{uuid4()}.pdf",
         checksum=checksum,
         file_size=size,
+        sections=[],
     )
     # shortcut: a failure after this leaves an unused file, clean up when it wastes real space
     await run_sync(files.save, document.storage_key, file)
@@ -62,6 +64,7 @@ async def add(name: str, size: int, file: BinaryIO) -> tuple[Document, bool]:
         if not existing:
             raise
         return existing, False
+    ingestion.wake()
     return document, True
 
 
@@ -72,6 +75,24 @@ async def list_all() -> Sequence[Document]:
             select(Document).where(Document.user_id == OWNER_ID).order_by(Document.id.desc())
         )
         return found.all()
+
+
+async def retry(document_id: int) -> None:
+    """Process a failed document again."""
+    async with database.session() as session:
+        changed = await session.exec(
+            update(Document)
+            .where(
+                Document.id == document_id,
+                Document.user_id == OWNER_ID,
+                Document.status == "failed",
+            )
+            .values(status="uploaded", attempt_count=0, error_message=None)
+        )
+        await session.commit()
+    if not changed.rowcount:
+        raise NotFound
+    ingestion.wake()
 
 
 async def remove(document_id: int) -> None:

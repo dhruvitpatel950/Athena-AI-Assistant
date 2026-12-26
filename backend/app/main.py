@@ -1,4 +1,7 @@
+import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
@@ -9,6 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.adapters.files import FileStorageError
 from app.api import chat, conversations, costs, documents
 from app.core.security import WebApp, reject_foreign_origin
+from app.services.knowledge import ingestion
 
 WEB_FILES = Path(__file__).parents[2] / "frontend" / "dist"
 
@@ -16,7 +20,16 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s %(me
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Athena", dependencies=[Depends(reject_foreign_origin)])
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    worker = asyncio.create_task(ingestion.run())
+    yield
+    worker.cancel()
+    await asyncio.gather(worker, return_exceptions=True)  # this also stops a running extraction
+
+
+app = FastAPI(title="Athena", lifespan=lifespan, dependencies=[Depends(reject_foreign_origin)])
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 app.include_router(chat.router)
 app.include_router(conversations.router)

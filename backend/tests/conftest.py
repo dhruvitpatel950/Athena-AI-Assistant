@@ -38,7 +38,7 @@ def test_database():
 def db(test_database):
     """Return a connection to the empty test database."""
     with test_database.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-        connection.execute(text("TRUNCATE model_calls, conversations, messages, documents"))
+        connection.execute(text("TRUNCATE model_calls, conversations, messages, documents, sections, chunks"))
         yield connection
 
 

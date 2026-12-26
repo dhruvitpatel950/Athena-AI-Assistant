@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./brand/athena-logo.png" alt="Athena logo: a silver owl inside a blue-purple crescent, above the ATHENA wordmark" width="656">
+  <img src="../frontend/public/icon.svg" alt="Athena logo: an owl" width="96">
 </p>
 
 # ATHENA: Master Blueprint
@@ -11,7 +11,7 @@
 | **What this is** | The single reference for Athena's purpose, philosophy, identity, architecture, and build plan |
 | **Version** | 3.1, 25 December 2026 |
 | **Combines** | `ATHENA_VISION.md`, `ATHENA_BLUEPRINT.md`, `ATHENA_CLAUDE_CODE_HANDOFF.md`, and the brand identity pack |
-| **Stage** | Phases 0, 1, and 2 are built. Phase 3 is next |
+| **Stage** | Phases 0, 1, and 2 are built. Phase 3 has started: Athena reads PDFs into chapters and chunks |
 | **First target** | Web app on a local Ubuntu machine, run with Docker Compose |
 
 **How to read the labels**
@@ -221,47 +221,35 @@ A capability is successful when it delivers useful value and remains maintainabl
 
 ## 4. Brand identity
 
-<img src="./brand/athena-icon.png" alt="Athena app icon: the owl and crescent in a rounded square" width="120">
+<img src="../frontend/public/icon.svg" alt="Athena app icon: an owl, white on graphite" width="96">
 
-### Meaning
+This design replaced the brand pack (owl, crescent, navy, blue, and violet) on 26 December 2026.
 
 - **Name.** Athena stands for wisdom, strategic thinking, and knowledge put to use.
-- **Silver owl.** Observation, awareness, and seeing connections.
-- **Blue-purple crescent.** Curiosity and the continuing search for knowledge.
-- **Character.** Intelligent, calm, precise, and capable. Never a cartoon mascot.
-- **Tagline.** Your Personal AI Operating System.
-
-### Logo use
-
-| Version | Use it for |
-|---|---|
-| Full lockup | Landing page, README, documents |
-| Horizontal logo | App header and compact spaces |
-| Icon only, in a rounded square | Favicon, app icon, avatar |
-| Monochrome | Light backgrounds, single-color contexts |
-
-Do not stretch the logo, change the owl, or add new symbols. The images here are crops from the brand identity pack, so they are raster previews. The icon preview is 170 x 172 px, which is too small and not square enough for an app icon. **A clean, editable SVG still needs to be drawn before production use.** Test it at 16 px, because the feather detail may need a simplified small version.
+- **Logo.** A simple owl with open eyes, the bird of Athena: observation and clear thinking. Use one color. Do not add gradients or effects. The app uses `frontend/src/components/Mark.tsx`, and the browser icon is `frontend/public/icon.svg`.
+- **Character.** Calm, exact, and quiet, like a good desktop app.
 
 ### Color
 
-| Role | Hex | Contrast on background | Use |
-|---|---|---|---|
-| Background | `#0B0F1A` | n/a | Main canvas |
-| Surface | `#1E293B` | n/a | Panels, inputs, cards |
-| Primary | `#60A5FA` | 7.5:1 | Links, focus, primary buttons with dark text |
-| Secondary | `#A78BFA` | 7.0:1 | Violet text and secondary highlights |
-| Accent | `#8B5CF6` | 4.5:1 | Fills, large elements, crescent gradient |
+Only neutral colors, from white to graphite. The system setting selects light or dark. The values are in `frontend/src/index.css`.
 
-The interface also uses neutral steps between Background and Surface, for the sidebar, panels, lines, and three text roles. They are in `frontend/src/index.css`. In the interface, use Primary only for actions, focus, links, and the most important chart data.
+| Name | Use |
+|---|---|
+| `window` | The sidebar and the space around the page |
+| `sheet` | The page itself |
+| `raised` | The message box, buttons, and menus |
+| `fill`, `fill-strong` | Your messages, hover, and the selected item |
+| `line` | Thin borders |
+| `ink`, `soft`, `muted` | Text, from most to least important |
 
-Small violet text should use `#A78BFA`, because `#8B5CF6` falls below the 4.5:1 accessibility minimum on the Surface color (3.5:1). For the same reason, avoid small white text on `#8B5CF6` (4.2:1).
+The strongest contrast marks the most important item, such as the send button. Do not use color for decoration. A future status color must have a meaning, such as an error.
 
 ### Typography and interface style
 
-- **Signature:** the thin crescent from the logo marks each answer. It turns while Athena works.
-- **Fonts:** Sora for headings and Inter for interface text. The brand pack also allows Manrope. Use a monospace font for code. Serve all fonts from Athena, not from a font service.
-- **Feel:** deep navy surfaces, restrained accents, deliberate spacing, and strong readability.
-- **Avoid:** glowing borders, heavy gradients, unnecessary cards, and generic "AI dashboard" clutter.
+- **Font:** Inter, served from Athena and not from a font service. Use the monospace font of the system for code.
+- **Size:** 13 px in the sidebar and lists, 15 px in the chat, and 26 px for page titles.
+- **Layout:** one sidebar and one raised page. Lists and numbers share one thin border. Avoid separate cards.
+- **Avoid:** gradients, glow, colored icons, and generic "AI dashboard" clutter.
 - **Always design:** loading, empty, error, and success states, plus keyboard access and visible focus.
 
 ---
@@ -576,12 +564,13 @@ users
 | `messages` | `id`, `conversation_id`, `role`, `content`, `status`, `document_scope`, `sources`, `model_metadata`, `created_at` |
 | `knowledge_bases` | `id`, `user_id`, `name`, `description`, `created_at`, `updated_at` |
 | `documents` | `id`, `user_id`, `knowledge_base_id`, `original_filename`, `storage_key`, `checksum`, `file_size`, `page_count`, `status`, `attempt_count`, `error_message`, `created_at`, `updated_at` |
-| `chunks` | `id`, `document_id`, `chunk_index`, `page_numbers`, `text` |
+| `chunks` | `id`, `document_id`, `section_id`, `chunk_index`, `page_start`, `page_end`, `text` |
+| `sections` | `id`, `document_id`, `title`, `page_start`, `page_end` |
 | `model_calls` | `id`, `created_at`, `model`, `input_tokens`, `cached_tokens`, `cache_write_tokens`, `output_tokens`, `paid_usd`, `full_price_usd` |
 
 **Messages now:** `document_scope`, `sources`, and `model_metadata` are added when a phase needs them. The status is `complete` or `incomplete`. Athena saves the question and an empty, incomplete answer before it calls the model.
 
-**Documents now:** `id`, `user_id`, `original_filename`, `storage_key`, `checksum`, `file_size`, and `created_at`. Phase 3 adds the other fields, `knowledge_bases`, and the statuses, because nothing uses them before that. A document from Phase 2 then starts as `uploaded`.
+**Documents now:** all fields except `knowledge_base_id` and `updated_at`, plus `structure_source`. Nothing uses `knowledge_bases` yet. The statuses are `uploaded`, `processing`, `ready`, and `failed`. Until Phase 3 adds search, `ready` means that the text is read and saved.
 
 **Document statuses:** `uploaded`, `processing`, `ready`, `failed`, `deleting`.
 
@@ -597,7 +586,7 @@ Even with one user, every record has an owner. Adding ownership later would mean
 
 ### Deleting a document
 
-Now, Athena deletes the PDF first and then the record. If the file storage is down, nothing changes and you can try again. The full process below starts with Phase 3.
+Now, Athena deletes the PDF first and then the record. If the file storage is down, nothing changes and you can try again. The full process below starts when Phase 3 adds Qdrant.
 
 1. Set the status to `deleting`. Search excludes it immediately.
 2. Delete its Qdrant points.
@@ -617,9 +606,9 @@ Every step can be repeated safely, and unfinished deletions resume at startup. T
 | `POST` | `/api/v1/chat` | Send a message and stream the reply. Without a conversation ID, it creates a conversation |
 | `POST` | `/api/v1/documents` | Upload a PDF |
 | `GET` | `/api/v1/documents` | List documents |
-| `GET` | `/api/v1/documents/{id}` | Details and status (Phase 3) |
+| `GET` | `/api/v1/documents/{id}` | Details and status (when needed. The list has them now) |
 | `DELETE` | `/api/v1/documents/{id}` | Delete a document and its index data |
-| `POST` | `/api/v1/documents/{id}/retry` | Process a failed document again and reset `attempt_count` (Phase 3) |
+| `POST` | `/api/v1/documents/{id}/retry` | Process a failed document again and reset `attempt_count` |
 | `GET` | `/api/v1/costs` | AI model cost in total and for each day |
 | `GET` | `/api/v1/settings` | Model in use, whether keys are configured, and what leaves the machine |
 
@@ -651,7 +640,7 @@ The excerpt is sent with the live answer and is not saved with the message. Even
 
 ```text
 +----------------+---------------------------------------------+
-| (owl) ATHENA   |  Python generators                          |
+| (owl) Athena   |  Python generators                          |
 |                |                                             |
 | + New chat     |  You                                        |
 |                |  What does my book say about generators?    |
@@ -740,7 +729,7 @@ Docker Compose project: athena
 - **RustFS.** Run one node with one drive, and a named Docker volume. The container does not run as root, so a normal host folder needs its owner set to `10001:10001`. Pin an exact image version, not `latest`. Set `RUSTFS_ACCESS_KEY` and `RUSTFS_SECRET_KEY`, and never use the default `rustfsadmin` login. RustFS is young software, so install its security updates and keep tested backups. See the [Docker guide](https://docs.rustfs.com/installation/docker/).
 - **One address (Proposed).** FastAPI serves the built web app, so Athena lives at `http://localhost:8000`, as shown in the brand pack. During development the frontend can use its own dev server.
 - **Startup.** `docker compose up`. The `athena up` command in the brand pack can be a small wrapper later.
-- **Background work.** Process one document at a time. Run PDF extraction in a separate process, with a time limit and a memory limit. PyMuPDF [does not support threads](https://pymupdf.readthedocs.io/en/latest/recipes-multiprocessing.html) and can crash Python, so a normal background task in the app is not safe. If the extraction process stops, Athena marks the attempt as failed and chat continues.
+- **Background work.** Process one document at a time. Run PDF extraction in a separate process, with a time limit and a memory limit. PDFium does not support threads, and a bad PDF can crash Python, so a normal background task in the app is not safe. If the extraction process stops, Athena marks the attempt as failed and chat continues.
 - **Restart.** At startup, resume anything left in `uploaded`, `processing`, or `deleting`. Save the increased `attempt_count` before each extraction. After 3 attempts, set `failed`, so one bad PDF cannot crash Athena at every startup.
 - **Queue.** Add Redis and Celery when ingestion slows down chat, several documents must run in parallel, or jobs need automatic retries.
 - **Backups.** Stop uploads and deletions, run `pg_dump`, and copy the RustFS bucket to another disk with an S3 tool. Do not copy the data files of a running store. The original PDFs cannot be rebuilt. Qdrant can be rebuilt from the chunks, but that pays for the embeddings again. To avoid the cost, also take a [Qdrant snapshot](https://qdrant.tech/documentation/concepts/snapshots/), and keep the Qdrant version with it. A backup counts only after a restore has been tested.
@@ -758,7 +747,7 @@ Docker Compose project: athena
 | Database code | SQLModel, with Alembic for migrations | Agreed |
 | Vector search | Qdrant | Agreed |
 | Object storage | RustFS, through the standard S3 API | Agreed |
-| PDF extraction | PyMuPDF | Proposed, see the license note |
+| PDF extraction | PDFium, through `pypdfium2` | Agreed, see the license note |
 | Chat model | `zai-org/GLM-5.3-Flash` from Together AI, through the Responses API and a small adapter. `CHAT_MODEL` can switch back to OpenAI `gpt-6-luna` | Agreed for now, replaceable |
 | Embeddings | OpenAI `text-embedding-3-small` (1,536 dimensions), behind a small adapter | Agreed, replaceable |
 | Background jobs | Celery and Redis | When triggered |
@@ -768,9 +757,9 @@ Docker Compose project: athena
 | Tracing | Structured logs first, Langfuse as a candidate | Later |
 | Voice | Sarvam as a candidate | Later |
 
-**Python version:** use 3.11 or newer. The current MCP SDK, FastAPI, Qdrant client, and PyMuPDF packages on PyPI all require it (checked 24 December 2026). Pin exact versions when the repository is created.
+**Python version:** use 3.11 or newer. The current MCP SDK, FastAPI, and Qdrant client packages on PyPI all require it (checked 24 December 2026). Pin exact versions when the repository is created.
 
-**License note:** PyMuPDF is [dual-licensed under AGPL 3.0 or a commercial license](https://pypi.org/project/PyMuPDF/). Review that before distributing Athena or offering it to others over a network. [pypdf](https://pypi.org/project/pypdf/) is a BSD-licensed alternative, though its extraction should be compared on your own books.
+**License note:** `pypdfium2` has permissive licenses (BSD-3-Clause and Apache-2.0). PyMuPDF has an AGPL 3.0 or a commercial license. On three real books, both found the same text and bookmarks at the same speed. `pypdf` found the same, but was 3 to 10 times slower (tested 26 December 2026).
 
 ## 17. Repository layout
 
@@ -803,7 +792,7 @@ athena/
 |   |   +-- adapters/           database, vectors, models, files
 |   +-- tests/
 +-- frontend/
-    |-- public/brand/           production SVG logo files
+    |-- public/icon.svg         the logo and browser icon
     +-- src/
         |-- features/           chat, library, settings
         |-- components/
@@ -1003,8 +992,8 @@ Keep experiments separate until the evidence supports adoption.
 | Deletion through MCP | An initial tool, but deletion needs approval | Phase 11, with approvals |
 | Containers | Up to seven, or one simple Compose setup | One app container, PostgreSQL, Qdrant, and RustFS |
 | Object storage | A Docker volume, with MinIO as a future option | RustFS from Phase 2. The open-source MinIO server was archived in April 2026. RustFS uses the same S3 API and an Apache-2.0 license |
-| Fonts | Inter or Manrope, with Sora added in the brand pack | Sora headings, Inter interface text |
-| Colors | Three colors, or five in the brand pack | The five in the brand pack |
+| Fonts | Inter or Manrope, with Sora added in the brand pack | Inter only, since the redesign of 26 December 2026 |
+| Colors | Three colors, or five in the brand pack | Neutral colors only, since the redesign of 26 December 2026 |
 
 These follow the coding handoff where it takes a position, because it calls itself the primary brief. Deletion through MCP is the one exception.
 
@@ -1013,7 +1002,7 @@ These follow the coding handoff where it takes a position, because it calls itse
 | Decision | Recommendation | Needed by |
 |---|---|---|
 | Login | None while limited to this machine, with a built-in owner record | Before remote access |
-| One or many knowledge bases | One default, with the data model ready for more | Phase 3 |
+| One or many knowledge bases | One library. Add the `knowledge_bases` table when you need a second one | When needed |
 | Chunk size | Decide from the evaluation set | Phase 3 |
 
 Record each important choice in `docs/decisions/` with its context, alternatives, and consequences.

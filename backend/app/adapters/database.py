@@ -86,6 +86,52 @@ class Document(SQLModel, table=True):
     checksum: str = Field(sa_type=Text)  # SHA-256
     file_size: int  # bytes
     created_at: datetime | None = _now()
+    status: str = Field(  # uploaded, processing, ready, or failed
+        default="uploaded", sa_type=Text, sa_column_kwargs={"server_default": "uploaded"}
+    )
+    attempt_count: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
+    error_message: str | None = Field(default=None, sa_type=Text)
+    page_count: int | None = None
+    structure_source: str | None = Field(default=None, sa_type=Text)  # outline or headings
+
+    sections: list["Section"] = Relationship(
+        sa_relationship_kwargs={
+            "order_by": "Section.id",
+            "lazy": "selectin",
+            "passive_deletes": "all",  # PostgreSQL deletes them
+        }
+    )
+
+
+class Section(SQLModel, table=True):
+    """One chapter of a document. Pages are positions in the PDF, starting at 1."""
+
+    __tablename__ = "sections"
+
+    id: int | None = _id()
+    document_id: int = Field(
+        foreign_key="documents.id", ondelete="CASCADE", index=True, sa_type=BigInteger
+    )
+    title: str = Field(sa_type=Text)
+    page_start: int
+    page_end: int
+
+
+class Chunk(SQLModel, table=True):
+    """A passage that search can find. It has no section if it is outside all chapters."""
+
+    __tablename__ = "chunks"
+    __table_args__ = (UniqueConstraint("document_id", "chunk_index"),)
+
+    id: int | None = _id()
+    document_id: int = Field(foreign_key="documents.id", ondelete="CASCADE", sa_type=BigInteger)
+    section_id: int | None = Field(
+        default=None, foreign_key="sections.id", ondelete="CASCADE", index=True, sa_type=BigInteger
+    )
+    chunk_index: int
+    page_start: int
+    page_end: int
+    text: str = Field(sa_type=Text)
 
 
 # shortcut: a new connection for each use, add a pool when Athena has more than one user

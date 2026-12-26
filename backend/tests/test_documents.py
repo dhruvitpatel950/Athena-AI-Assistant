@@ -38,7 +38,10 @@ def test_uploads_lists_and_deletes_a_pdf(client):
     document = response.json()
 
     assert response.status_code == 201
-    assert set(document) == {"id", "original_filename", "file_size", "created_at"}
+    assert set(document) == {
+        "id", "original_filename", "file_size", "created_at", "status",
+        "error_message", "page_count", "structure_source", "sections",
+    }
     assert (document["original_filename"], document["file_size"]) == ("../../मेरी book.pdf", 14)
     assert client.get(DOCUMENTS).json() == [document]
     assert stored() == [PDF]

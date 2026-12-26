@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/brand/athena-logo.png" alt="Athena: Your Personal AI Operating System" width="480">
+  <img src="frontend/public/icon.svg" alt="Athena logo: an owl" width="96">
 </p>
 
 # Athena
 
 Athena is a self-hosted personal AI assistant. The goal is one assistant for your documents, research, learning, coding, and daily tasks, running on your own machine.
 
-**Status: early development.** You can chat with Athena in the browser, open your saved chats, save PDFs, and see what it costs. It cannot read the PDFs yet.
+**Status: early development.** You can chat with Athena in the browser, open your saved chats, save PDFs, and see what it costs. It finds the chapters in your PDFs, but it cannot answer from them yet.
 
 ## Start Athena
 
@@ -45,6 +45,8 @@ Do not add `-v` to this command. It deletes all saved chats, costs, and PDFs.
 ## Save PDFs
 
 Open **Library** in the sidebar and choose **Upload PDF**. A file can have up to 100 MB. If you upload the same file again, Athena keeps only one copy.
+
+Athena then reads the PDF on your machine and lists its chapters. Scanned pages and PDFs with a password do not work yet.
 
 ## See the cost
 
@@ -111,7 +113,7 @@ Open **http://localhost:5173**. The page updates when you change the code.
 - [x] **Phase 0:** backend, web page, and Docker
 - [x] **Phase 1:** chat with an AI model
 - [x] **Phase 2:** saved conversations and PDF upload
-- [ ] **Phase 3:** search in your documents
+- [ ] **Phase 3:** reading PDFs (done) and search in your documents
 - [ ] **Phase 4:** one MCP server for Athena's tools
 - [ ] **Phase 5:** answers from your books, with page numbers
 - [ ] **Phase 6:** reliability and backups

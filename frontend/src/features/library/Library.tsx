@@ -4,7 +4,9 @@ import {
   deleteDocument,
   type Document,
   fileSize,
+  isWaiting,
   listDocuments,
+  retryDocument,
   uploadDocument,
 } from '../../lib/documents'
 
@@ -25,6 +27,16 @@ export default function Library() {
     }
   }
   useEffect(() => void load(), [])
+
+  // Look again until all PDFs are read. Each answer is a new list, so this starts the next wait.
+  useEffect(() => {
+    if (!documents?.some(isWaiting)) return
+    const timer = setTimeout(async () => {
+      const latest = await listDocuments().catch(() => null)
+      setDocuments((shown) => latest ?? (shown && [...shown]))
+    }, 2000)
+    return () => clearTimeout(timer)
+  }, [documents])
 
   function retry() {
     setError('')
@@ -49,6 +61,17 @@ export default function Library() {
     load()
   }
 
+  async function readAgain(id: number) {
+    setError('')
+    setMessage('')
+    try {
+      await retryDocument(id)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    load()
+  }
+
   async function remove({ id, original_filename }: Document) {
     if (!confirm(`Delete "${original_filename}"? You cannot undo this.`)) return
     setError('')
@@ -62,9 +85,9 @@ export default function Library() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 md:px-8 md:py-10">
+    <main className="mx-auto max-w-[800px] px-4 py-6 md:px-8 md:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-medium">Library</h1>
+        <h1 className="title">Library</h1>
         <input
           ref={input}
           type="file"
@@ -83,21 +106,21 @@ export default function Library() {
           Upload PDF
         </button>
       </div>
-      <p className="mt-2 max-w-prose leading-6 text-soft">
-        Your PDFs stay on this machine, up to 100 MB each. Athena cannot read them yet.
+      <p className="mt-1.5 max-w-prose text-sm leading-5 text-soft">
+        Your PDFs stay on this machine, up to 100 MB each. Athena finds their chapters, but cannot answer from them yet.
       </p>
 
-      <p role="status" className="mt-6 min-h-6 text-sm wrap-anywhere text-soft">
+      <p role="status" className="mt-3 min-h-5 text-[13px] leading-5 wrap-anywhere text-soft">
         {message}
       </p>
       {error && (
         <div
           role="alert"
-          className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel py-3 pr-3 pl-4"
+          className="notice mt-2"
         >
           <p>{error}</p>
           {!documents && (
-            <button type="button" onClick={retry} className="button bg-surface">
+            <button type="button" onClick={retry} className="button">
               Try again
             </button>
           )}
@@ -105,25 +128,30 @@ export default function Library() {
       )}
 
       {!documents ? (
-        !error && <p className="text-soft">Loading</p>
+        !error && <p className="text-sm text-soft">Loading</p>
       ) : documents.length === 0 ? (
-        <p className="mt-2 text-soft">No documents yet</p>
+        <p className="group-box mt-2 px-4 py-10 text-center text-sm text-muted">No documents yet</p>
       ) : (
-        <ul className="mt-2">
+        <ul className="group-box mt-2 divide-y divide-line">
           {documents.map((document) => (
-            <li key={document.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
+            <li key={document.id} className="flex items-start gap-3 py-3 pr-2 pl-4">
+              <span className="pt-0.5 text-muted">
+                <Icon name="file" />
+              </span>
               <div className="min-w-0 flex-1">
-                <p className="wrap-anywhere">{document.original_filename}</p>
-                <p className="mt-1 text-sm text-muted tabular-nums">
+                <p className="text-sm leading-5 font-medium wrap-anywhere">{document.original_filename}</p>
+                <p className="mt-0.5 text-[13px] leading-5 text-muted tabular-nums">
+                  {document.page_count && `${document.page_count} ${document.page_count === 1 ? 'page' : 'pages'}, `}
                   {fileSize(document.file_size)}, added {date.format(new Date(document.created_at))}
                 </p>
+                <Reading document={document} onRetry={() => readAgain(document.id)} />
               </div>
               <button
                 type="button"
                 onClick={() => remove(document)}
                 aria-label={`Delete ${document.original_filename}`}
                 title="Delete"
-                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:text-ink"
+                className="icon-button -mt-1.5"
               >
                 <Icon name="delete" />
               </button>
@@ -132,5 +160,42 @@ export default function Library() {
         </ul>
       )}
     </main>
+  )
+}
+
+/** What Athena found in the PDF, or why it could not read it. */
+function Reading({ document, onRetry }: { document: Document; onRetry: () => void }) {
+  const { status, error_message, structure_source, sections } = document
+  if (isWaiting(document))
+    return <p className="mt-1 text-[13px] leading-5 text-soft">{status === 'uploaded' ? 'Waiting' : 'Reading'}</p>
+  if (status === 'failed')
+    return (
+      <p className="mt-1 text-[13px] leading-5">
+        {error_message}{' '}
+        <button type="button" onClick={onRetry} className="cursor-pointer underline underline-offset-4">
+          Try again
+        </button>
+      </p>
+    )
+  if (!sections.length)
+    return <p className="mt-1 text-[13px] leading-5 text-soft">No chapters found</p>
+  return (
+    <details className="group mt-1 text-[13px] leading-5 text-soft">
+      <summary className="-ml-1 flex w-fit cursor-pointer list-none items-center gap-0.5 rounded hover:text-ink [&::-webkit-details-marker]:hidden">
+        <span className="transition-transform group-open:rotate-90 motion-reduce:transition-none">
+          <Icon name="chevron" />
+        </span>
+        {sections.length} chapters
+        {structure_source === 'headings' && ', found by text size'}
+      </summary>
+      <ol className="mt-1.5 mb-1 space-y-1">
+        {sections.map(({ title, page_start }, index) => (
+          <li key={index} className="flex justify-between gap-4">
+            <span className="min-w-0 wrap-anywhere">{title}</span>
+            <span className="shrink-0 text-muted tabular-nums">page {page_start}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
   )
 }

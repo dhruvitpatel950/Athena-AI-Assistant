@@ -16,14 +16,14 @@ export default function CostChart({ days, dollars, date }: Props) {
   return (
     <figure className="mt-10">
       <figcaption className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h2 className="font-display font-medium">Last {DAYS} days</h2>
-        <div className="flex gap-5 text-sm text-soft">
+        <h2 className="text-[15px] font-semibold">Last {DAYS} days</h2>
+        <div className="flex gap-5 text-[13px] text-soft">
           <span className="flex items-center gap-2">
-            <span className="h-3 w-2 rounded-t-sm bg-primary" />
+            <span className="h-3 w-2 rounded-t-sm bg-ink" />
             You paid
           </span>
           <span className="flex items-center gap-2">
-            <span className="h-0.5 w-3 bg-soft" />
+            <span className="h-0.5 w-3 bg-muted" />
             Full price
           </span>
         </div>
@@ -31,7 +31,7 @@ export default function CostChart({ days, dollars, date }: Props) {
 
       {/* The table below has the same numbers for screen readers. */}
       <div aria-hidden="true" className="mt-6">
-        <div className="relative h-60 md:h-72">
+        <div className="relative h-52">
           {[top, top / 2, 0].map((value) => (
             <div
               key={value}
@@ -43,21 +43,21 @@ export default function CostChart({ days, dollars, date }: Props) {
           ))}
           <div className="absolute inset-0 left-20 flex">
             {shown.map(({ day, costs }, index) => (
-              <div key={day} className="group relative flex-1 hover:bg-panel/60">
+              <div key={day} className="group relative flex-1 hover:bg-fill">
                 {costs && (
                   <>
                     <div
-                      className="absolute bottom-0 left-1/2 w-3/5 max-w-4 -translate-x-1/2 rounded-t-sm bg-primary"
+                      className="absolute bottom-0 left-1/2 w-3/5 max-w-4 -translate-x-1/2 rounded-t-sm bg-ink"
                       style={{ height: height(costs.paid_usd) }}
                     />
                     <div
-                      className="absolute left-1/2 h-0.5 w-4/5 max-w-6 -translate-x-1/2 translate-y-1/2 bg-soft"
+                      className="absolute left-1/2 h-0.5 w-4/5 max-w-6 -translate-x-1/2 translate-y-1/2 bg-muted"
                       style={{ bottom: height(costs.full_price_usd) }}
                     />
                   </>
                 )}
                 <div
-                  className={`pointer-events-none absolute top-0 z-10 hidden rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-5 whitespace-nowrap text-soft tabular-nums group-hover:block ${index < DAYS / 2 ? 'left-full ml-1' : 'right-full mr-1'}`}
+                  className={`pointer-events-none absolute top-0 z-10 hidden rounded-lg border border-line bg-raised px-3 shadow-field py-2 text-xs leading-5 whitespace-nowrap text-soft tabular-nums group-hover:block ${index < DAYS / 2 ? 'left-full ml-1' : 'right-full mr-1'}`}
                 >
                   <p className="font-medium text-ink">{label(day)}</p>
                   {costs ? (
