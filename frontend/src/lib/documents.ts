@@ -1,3 +1,5 @@
+import { api } from './api.ts'
+
 export type Document = {
   id: number
   original_filename: string
@@ -14,7 +16,7 @@ const MAX_BYTES = 100 * 1024 * 1024
 const NOT_AVAILABLE = 'Athena is not available. Check that it is running.'
 
 async function request(path = '', options?: RequestInit): Promise<Response> {
-  const response = await fetch(`/api/v1/documents${path}`, options).catch(() => null)
+  const response = await api(`/api/v1/documents${path}`, options).catch(() => null)
   if (!response) throw new Error(NOT_AVAILABLE)
   if (response.ok) return response
   const { detail } = await response.json().catch(() => ({}))

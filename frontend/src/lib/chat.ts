@@ -1,3 +1,5 @@
+import { api } from './api.ts'
+
 export type Message = { role: 'user' | 'assistant'; content: string }
 export type ConversationSummary = { id: number; title: string }
 export type Conversation = ConversationSummary & {
@@ -14,7 +16,7 @@ export class ChatError extends Error {
 }
 
 async function request(path: string, method = 'GET'): Promise<Response> {
-  const response = await fetch(`/api/v1/conversations${path}`, { method }).catch(() => null)
+  const response = await api(`/api/v1/conversations${path}`, { method }).catch(() => null)
   if (response?.status === 404) throw new ChatError('This chat does not exist.', false)
   if (!response?.ok) throw new ChatError('Athena is not available. Check that it is running.')
   return response
@@ -38,7 +40,7 @@ export async function streamChat(
 ): Promise<void> {
   let completed = false
   try {
-    const response = await fetch('/api/v1/chat', {
+    const response = await api('/api/v1/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(message),

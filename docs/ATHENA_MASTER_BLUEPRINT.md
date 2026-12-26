@@ -559,7 +559,8 @@ users
 
 | Table | Key fields |
 |---|---|
-| `users` | `id`, `display_name`, `created_at` |
+| `users` | `id`, `display_name` (the username), `email`, `password_hash`, `created_at` |
+| `login_sessions` | `token_hash`, `user_id`, `expires_at` |
 | `conversations` | `id`, `user_id`, `title`, `created_at`, `updated_at` |
 | `messages` | `id`, `conversation_id`, `role`, `content`, `status`, `document_scope`, `sources`, `model_metadata`, `created_at` |
 | `knowledge_bases` | `id`, `user_id`, `name`, `description`, `created_at`, `updated_at` |
@@ -580,9 +581,9 @@ users
 
 **PostgreSQL decides what a search can return.** Qdrant filters by user and documents, and gives chunk IDs. Athena then loads those chunks from PostgreSQL, and keeps only chunks whose document belongs to the user and is `ready`. An old point left in Qdrant can therefore never show deleted text.
 
-**Each request to a paid model** must have a row in `model_calls`, saved before the request starts. This also applies to embeddings and summaries. The table has no owner yet. Add one before Athena has a second user.
+**Each request to a paid model** must have a row in `model_calls`, saved before the request starts. This also applies to embeddings and summaries. Each row has a `user_id`, so each person sees only their own costs.
 
-Even with one user, every record has an owner. Adding ownership later would mean touching every query.
+Every record has an owner. The first account takes over the built-in user from before the login, with all its data.
 
 ### Deleting a document
 
@@ -667,14 +668,15 @@ The excerpt is sent with the live answer and is not saved with the message. Even
 ### Baseline for the first release
 
 - **Reachability.** Publish ports only on `127.0.0.1`. Do not publish the ports of PostgreSQL, Qdrant, or the RustFS S3 API. For development only, `docker-compose.dev.yml` publishes PostgreSQL and RustFS on `127.0.0.1`. The RustFS web console is optional, and only on `127.0.0.1`.
-- **Browser protection.** Reject an unknown `Host`. Reject any `Origin` that is not Athena's own address. Allow the frontend dev server only in development. Without this, a malicious website could send requests to a local app that has no login.
+- **Browser protection.** Reject an unknown `Host`. Reject any `Origin` that is not Athena's own address. Allow the frontend dev server only in development. Without this, a malicious website could send requests with the login of the user.
+- **Login.** Save only scrypt hashes of passwords, and only a hash of each login token. The browser keeps the token in a cookie that scripts cannot read. A login ends after 30 days.
 - **Safe rendering.** Treat model output as untrusted. Do not render raw HTML, and do not load remote images. Show the full address of a link, and open it only when the user clicks. Send a Content Security Policy that starts with `default-src 'self'`, so the browser blocks requests to other sites.
 - **Ownership.** Check it in the backend on every read, search, and delete.
 - **Uploads.** Enforce limits, use generated names, and never execute content.
 - **Secrets.** Keep them in server-side environment configuration, out of Git, logs, and the browser.
 - **Logs.** Record IDs, timings, and outcomes. Leave out document text and full prompts. Delete logs after 30 days (Proposed).
 
-**A login is required before Athena is reachable from any other device.**
+**Before Athena is reachable from any other device,** add HTTPS with a `Secure` cookie, a limit for wrong passwords, and control over who can create an account.
 
 ### Starting limits (Proposed)
 
@@ -1001,7 +1003,7 @@ These follow the coding handoff where it takes a position, because it calls itse
 
 | Decision | Recommendation | Needed by |
 |---|---|---|
-| Login | None while limited to this machine, with a built-in owner record | Before remote access |
+| Who can create an account | Anyone on this machine for now. Later, only people the owner invites | Before remote access |
 | One or many knowledge bases | One library. Add the `knowledge_bases` table when you need a second one | When needed |
 | Chunk size | Decide from the evaluation set | Phase 3 |
 

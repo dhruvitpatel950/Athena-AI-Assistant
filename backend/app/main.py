@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.adapters.files import FileStorageError
-from app.api import chat, conversations, costs, documents
+from app.api import auth, chat, conversations, costs, documents
 from app.core.security import WebApp, reject_foreign_origin
 from app.services.knowledge import ingestion
 
@@ -31,10 +31,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Athena", lifespan=lifespan, dependencies=[Depends(reject_foreign_origin)])
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
-app.include_router(chat.router)
-app.include_router(conversations.router)
-app.include_router(costs.router)
-app.include_router(documents.router)
+app.include_router(auth.router)
+for module in (chat, conversations, costs, documents):
+    app.include_router(module.router, dependencies=[Depends(auth.current_user)])
 
 
 @app.exception_handler(SQLAlchemyError)

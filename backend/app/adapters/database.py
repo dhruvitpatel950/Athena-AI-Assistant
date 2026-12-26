@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import URL, BigInteger, Identity, Text, func
+from sqlalchemy import URL, BigInteger, DateTime, Identity, Index, Text, func, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 from sqlmodel import Field, Relationship, SQLModel, UniqueConstraint
@@ -27,6 +27,7 @@ class ModelCall(SQLModel, table=True):
     __tablename__ = "model_calls"
 
     id: int | None = _id()
+    user_id: int = Field(foreign_key="users.id", index=True, sa_type=BigInteger)
     created_at: datetime | None = _now()
     model: str = Field(sa_type=Text)
     input_tokens: int | None = None
@@ -39,13 +40,32 @@ class ModelCall(SQLModel, table=True):
 
 
 class User(SQLModel, table=True):
-    """Athena has no login yet. The migration creates one user, who owns everything."""
+    """A person with a login. The migration creates the first one, without a password."""
 
     __tablename__ = "users"
+    # People log in with one of these, so "Asha" and "asha" must be the same person.
+    __table_args__ = (
+        Index("ix_users_name", func.lower(text("display_name")), unique=True),
+        Index("ix_users_email", func.lower(text("email")), unique=True),
+    )
 
     id: int | None = _id()
-    display_name: str = Field(sa_type=Text)
+    display_name: str = Field(sa_type=Text)  # the username, and how Athena calls the person
+    email: str | None = Field(default=None, sa_type=Text)
+    password_hash: str | None = Field(default=None, sa_type=Text)  # empty: can be registered
     created_at: datetime | None = _now()
+
+
+class LoginSession(SQLModel, table=True):
+    """One browser where a user is logged in."""
+
+    __tablename__ = "login_sessions"
+
+    token_hash: str = Field(primary_key=True, sa_type=Text)
+    user_id: int = Field(
+        foreign_key="users.id", ondelete="CASCADE", index=True, sa_type=BigInteger
+    )
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True))
 
 
 class Conversation(SQLModel, table=True):
@@ -134,7 +154,7 @@ class Chunk(SQLModel, table=True):
     text: str = Field(sa_type=Text)
 
 
-# shortcut: a new connection for each use, add a pool when Athena has more than one user
+# shortcut: a new connection for each use, add a pool when many people use Athena at the same time
 engine = create_async_engine(
     URL.create(
         "postgresql+psycopg",

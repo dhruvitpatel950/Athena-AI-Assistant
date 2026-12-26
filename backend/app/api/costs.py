@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from app.api.auth import CurrentUser
 from app.services import costs
 
 router = APIRouter(prefix="/api/v1")
@@ -28,5 +29,5 @@ class CostReport(BaseModel):
 
 
 @router.get("/costs")
-async def get_costs() -> CostReport:
-    return CostReport.model_validate(await costs.report())
+async def get_costs(user: CurrentUser) -> CostReport:
+    return CostReport.model_validate(await costs.report(user.id))

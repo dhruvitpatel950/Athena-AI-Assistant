@@ -49,8 +49,8 @@ def price(model: str, usage: TokenUsage) -> tuple[Decimal | None, Decimal | None
     return paid / MILLION, (usage.input_tokens * input_price + output) / MILLION
 
 
-async def start(model: str) -> int:
-    call = ModelCall(model=model)
+async def start(user_id: int, model: str) -> int:
+    call = ModelCall(user_id=user_id, model=model)
     async with database.session() as session:
         session.add(call)
         await session.commit()
@@ -81,7 +81,7 @@ async def _change(statement) -> None:
         logger.error("cost not saved error=%s", type(error).__name__)
 
 
-async def report() -> dict:
+async def report(user_id: int) -> dict:
     """Return the total and one row for each day, newest first. Days are in UTC, as at the providers."""
     day = cast(func.timezone("UTC", ModelCall.created_at), Date).label("day")
     columns = ("input_tokens", "cached_tokens", "output_tokens", "paid_usd", "full_price_usd")
@@ -90,7 +90,10 @@ async def report() -> dict:
         func.count().filter(ModelCall.paid_usd.is_(None)).label("unknown_calls"),
         *(func.coalesce(func.sum(getattr(ModelCall, name)), 0).label(name) for name in columns),
     )
+    owned = ModelCall.user_id == user_id
     async with database.session() as session:
-        total = (await session.exec(select(*amounts))).mappings().one()
-        days = await session.exec(select(day, *amounts).group_by(day).order_by(day.desc()))
+        total = (await session.exec(select(*amounts).where(owned))).mappings().one()
+        days = await session.exec(
+            select(day, *amounts).where(owned).group_by(day).order_by(day.desc())
+        )
         return {"total": dict(total), "days": [dict(row) for row in days.mappings()]}

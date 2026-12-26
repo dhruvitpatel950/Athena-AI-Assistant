@@ -3,6 +3,7 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException, Response, UploadFile
 from pydantic import BaseModel
 
+from app.api.auth import CurrentUser
 from app.services import documents
 
 # The web page allows 100 MB. The rest is for the other parts of the request.
@@ -30,10 +31,12 @@ class Document(BaseModel):
 
 
 @router.post("", status_code=201, max_body_size=MAX_UPLOAD_BYTES)
-async def upload_document(file: UploadFile, response: Response) -> Document:
+async def upload_document(
+    file: UploadFile, response: Response, user: CurrentUser
+) -> Document:
     """Save a PDF. The status is 200 if the same file is already in the library."""
     try:
-        document, is_new = await documents.add(file.filename, file.size, file.file)
+        document, is_new = await documents.add(user.id, file.filename, file.size, file.file)
     except documents.NotAPdf:
         raise HTTPException(415, "This file is not a PDF.") from None
     if not is_new:
@@ -42,21 +45,21 @@ async def upload_document(file: UploadFile, response: Response) -> Document:
 
 
 @router.get("")
-async def list_documents() -> list[Document]:
-    return await documents.list_all()
+async def list_documents(user: CurrentUser) -> list[Document]:
+    return await documents.list_all(user.id)
 
 
 @router.post("/{document_id}/retry", status_code=204)
-async def retry_document(document_id: int) -> None:
+async def retry_document(document_id: int, user: CurrentUser) -> None:
     try:
-        await documents.retry(document_id)
+        await documents.retry(user.id, document_id)
     except documents.NotFound:
         raise HTTPException(404, "There is no failed document with this ID.") from None
 
 
 @router.delete("/{document_id}", status_code=204)
-async def delete_document(document_id: int) -> None:
+async def delete_document(document_id: int, user: CurrentUser) -> None:
     try:
-        await documents.remove(document_id)
+        await documents.remove(user.id, document_id)
     except documents.NotFound:
         raise HTTPException(404, "This document does not exist.") from None

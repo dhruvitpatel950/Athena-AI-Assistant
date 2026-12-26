@@ -4,6 +4,8 @@ import Mark from './components/Mark'
 import Chat from './features/chat/Chat'
 import Dashboard from './features/dashboard/Dashboard'
 import Library from './features/library/Library'
+import Login from './features/login/Login'
+import { getUser, logOut, type User } from './lib/auth'
 import { type ChatError, type ConversationSummary, deleteConversation, listConversations } from './lib/chat'
 
 type Screen = 'chat' | 'library' | 'dashboard'
@@ -15,6 +17,32 @@ const chatId = () => Number(location.pathname.match(/^\/chat\/(\d+)\/?$/)?.[1]) 
 const chatPath = (id: number | null) => (id ? `/chat/${id}` : '/')
 
 export default function App() {
+  const [user, setUser] = useState<User | null>()
+  const [failed, setFailed] = useState(false)
+
+  function load() {
+    setFailed(false)
+    getUser().then(setUser, () => setFailed(true))
+  }
+  useEffect(load, [])
+
+  if (user) return <Workspace name={user.name} />
+  if (user === null) return <Login onLogin={setUser} />
+  return (
+    <main className="min-h-dvh bg-sheet p-4 text-ink">
+      {failed && (
+        <div role="alert" className="notice mx-auto max-w-[720px]">
+          <p>Athena is not available. Check that it is running.</p>
+          <button type="button" onClick={load} className="button">
+            Try again
+          </button>
+        </div>
+      )}
+    </main>
+  )
+}
+
+function Workspace({ name }: User) {
   const [screen, setScreen] = useState(currentScreen)
   // A new number opens the chat again. The ID alone cannot do that: a new chat gets it later.
   const [chat, setChat] = useState(() => ({ number: 0, id: chatId() }))
@@ -89,6 +117,15 @@ export default function App() {
     }
   }
 
+  async function leave() {
+    try {
+      await logOut()
+    } catch {
+      return alert('Athena could not log you out. Try again.')
+    }
+    location.replace('/') // a new page, so nothing of this user stays in the tab
+  }
+
   // Larger screens show the list of chats, so mark only the open chat there.
   const chatLink = link(chatPath(chat.id), screen === 'chat')
 
@@ -130,7 +167,7 @@ export default function App() {
 
         <button type="button" popoverTarget="chat-list" className="icon-button ml-auto md:hidden">
           <Icon name="list" />
-          <span className="sr-only">Saved chats</span>
+          <span className="sr-only">Saved chats and account</span>
         </button>
         {/* On a phone this opens over the page. On a larger screen it is always visible. */}
         <nav
@@ -138,47 +175,55 @@ export default function App() {
           id="chat-list"
           popover="auto"
           aria-labelledby="chat-list-title"
-          className="inset-x-3 top-16 bottom-auto m-0 max-h-[70dvh] w-auto overflow-y-auto rounded-xl border border-line bg-raised p-2 text-ink shadow-field md:static md:block md:max-h-none md:min-h-0 md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none"
+          className="inset-x-3 top-16 bottom-auto m-0 max-h-[70dvh] w-auto flex-col rounded-xl border border-line bg-raised p-2 text-ink shadow-field open:flex md:static md:flex md:max-h-none md:min-h-0 md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none"
         >
-          <h2 id="chat-list-title" className="px-2 pb-1.5 text-xs font-medium text-muted">
-            Saved chats
-          </h2>
-          {listFailed ? (
-            <div className="px-2 text-[13px] leading-5 text-soft">
-              <p>Athena could not load your chats.</p>
-              <button type="button" onClick={loadList} className="button mt-3">
-                Try again
-              </button>
-            </div>
-          ) : conversations.length === 0 ? (
-            <p className="px-2 text-[13px] text-muted">No chats yet</p>
-          ) : (
-            <ul className="flex flex-col gap-0.5">
-              {conversations.map((conversation) => (
-                <li key={conversation.id} className="group relative">
-                  <a {...link(chatPath(conversation.id), screen === 'chat' && conversation.id === chat.id)}>
-                    <span className="truncate pr-6">{conversation.title}</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => remove(conversation)}
-                    aria-label={`Delete ${conversation.title}`}
-                    title="Delete"
-                    className="icon-button absolute top-0 right-0 hover:bg-transparent group-hover:opacity-100 focus-visible:opacity-100 pointer-fine:opacity-0"
-                  >
-                    <Icon name="delete" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <h2 id="chat-list-title" className="px-2 pb-1.5 text-xs font-medium text-muted">
+              Saved chats
+            </h2>
+            {listFailed ? (
+              <div className="px-2 text-[13px] leading-5 text-soft">
+                <p>Athena could not load your chats.</p>
+                <button type="button" onClick={loadList} className="button mt-3">
+                  Try again
+                </button>
+              </div>
+            ) : conversations.length === 0 ? (
+              <p className="px-2 text-[13px] text-muted">No chats yet</p>
+            ) : (
+              <ul className="flex flex-col gap-0.5">
+                {conversations.map((conversation) => (
+                  <li key={conversation.id} className="group relative">
+                    <a {...link(chatPath(conversation.id), screen === 'chat' && conversation.id === chat.id)}>
+                      <span className="truncate pr-6">{conversation.title}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => remove(conversation)}
+                      aria-label={`Delete ${conversation.title}`}
+                      title="Delete"
+                      className="icon-button absolute top-0 right-0 hover:bg-transparent group-hover:opacity-100 focus-visible:opacity-100 pointer-fine:opacity-0"
+                    >
+                      <Icon name="delete" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="mt-2 flex items-center gap-2 border-t border-line pt-2 pl-2">
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{name}</span>
+            <button type="button" onClick={leave} aria-label="Log out" title="Log out" className="icon-button">
+              <Icon name="logout" />
+            </button>
+          </div>
         </nav>
       </header>
 
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-sheet max-md:border-t max-md:border-line md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:shadow-sheet">
         {/* The chat stays in the page, so its messages and scroll position are not lost. */}
         <div className={`absolute inset-0 ${screen === 'chat' ? '' : 'invisible'}`}>
-          <Chat key={chat.number} id={chat.id} onStarted={started} />
+          <Chat key={chat.number} name={name} id={chat.id} onStarted={started} />
         </div>
         {screen !== 'chat' && (
           <div className="absolute inset-0 overflow-y-auto">

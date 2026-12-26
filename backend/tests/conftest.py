@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.adapters import database, files
+from app.adapters.database import User
+from app.api.auth import current_user
 from app.core.config import settings
 from app.main import app
 
@@ -38,10 +40,15 @@ def test_database():
 def db(test_database):
     """Return a connection to the empty test database."""
     with test_database.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-        connection.execute(text("TRUNCATE model_calls, conversations, messages, documents, sections, chunks"))
+        connection.execute(text("TRUNCATE model_calls, login_sessions, conversations, messages, documents, sections, chunks"))
+        connection.execute(text("DELETE FROM users WHERE id <> 1"))
+        connection.execute(text("UPDATE users SET display_name = 'Owner', email = NULL, password_hash = NULL"))
         yield connection
 
 
 @pytest.fixture
 def client():
-    return TestClient(app, base_url="http://localhost:8000")
+    """The browser of the built-in user, already logged in."""
+    app.dependency_overrides[current_user] = lambda: User(id=1, display_name="Asha")
+    yield TestClient(app, base_url="http://localhost:8000")
+    app.dependency_overrides.clear()

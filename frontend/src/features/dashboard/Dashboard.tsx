@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { api } from '../../lib/api'
 import type { CostReport } from '../../lib/costs'
 import CostChart from './CostChart'
 
@@ -11,7 +12,7 @@ export default function Dashboard() {
 
   function load() {
     setFailed(false)
-    fetch('/api/v1/costs')
+    api('/api/v1/costs')
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then(setReport, () => setFailed(true))
   }

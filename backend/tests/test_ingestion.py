@@ -210,7 +210,7 @@ def test_document_deleted_during_the_work_stays_deleted(client, db, monkeypatch)
     real = ingestion._extract
 
     async def delete_first(path):
-        await documents.remove(document_id)
+        await documents.remove(1, document_id)
         return await real(path)
 
     monkeypatch.setattr(ingestion, "_extract", delete_first)

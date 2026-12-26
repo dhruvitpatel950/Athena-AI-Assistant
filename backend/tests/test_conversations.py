@@ -87,18 +87,18 @@ def test_stopped_answer_keeps_its_text_but_not_after_a_retry(client, monkeypatch
     monkeypatch.setattr(openai_chat, "stream_reply", stream_reply)
 
     async def stop(retry_first):
-        turn = await service.start_turn(None, "Hello")
+        turn = await service.start_turn(1, None, "Hello")
         text = []
 
         async def read():
-            async for part in chat.answer(turn):
+            async for part in chat.answer(turn, User(id=1, display_name="Asha")):
                 text.append(part)
 
         reading = asyncio.create_task(read())
         while not text:
             await asyncio.sleep(0.01)
         if retry_first:
-            await service.start_turn(turn.conversation_id, None)
+            await service.start_turn(1, turn.conversation_id, None)
         reading.cancel()
         await asyncio.wait([reading])
         return turn.conversation_id

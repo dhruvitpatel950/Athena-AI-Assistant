@@ -9,11 +9,12 @@ const roundButton =
   'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-sheet transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:bg-fill-strong disabled:text-muted disabled:opacity-100 max-md:size-10'
 
 type Props = {
+  name: string
   id: number | null // empty until Athena saves the first message
   onStarted: (id: number) => void
 }
 
-export default function Chat({ id, onStarted }: Props) {
+export default function Chat({ name, id, onStarted }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(id !== null)
   const [draft, setDraft] = useState('')
@@ -104,9 +105,9 @@ export default function Chat({ id, onStarted }: Props) {
       {empty ? (
         <div className={`${column} pb-6`}>
           <Mark className="-ml-0.5 size-10" />
-          <h2 className="title mt-5">Ask Athena</h2>
+          <h2 className="title mt-5 wrap-break-word">How can I help, {name}?</h2>
           <p className="mt-2 text-[15px] leading-6 text-soft">
-            It cannot read your documents or search the web yet.
+            Athena cannot read your documents or search the web yet.
           </p>
         </div>
       ) : (

@@ -7,7 +7,6 @@ from sqlmodel import delete, func, select, update
 from app.adapters import database
 from app.adapters.database import Conversation, Message
 
-OWNER_ID = 1  # the built-in user, until Athena has a login
 TITLE_LENGTH = 80
 # shortcut: older messages are forgotten, replace with a token limit when long chats need it
 HISTORY_LIMIT = 20
@@ -24,22 +23,22 @@ class Turn:
     history: list[dict[str, str]]
 
 
-def _owned(conversation_id: int):
-    return (Conversation.id == conversation_id) & (Conversation.user_id == OWNER_ID)
+def _owned(user_id: int, conversation_id: int):
+    return (Conversation.id == conversation_id) & (Conversation.user_id == user_id)
 
 
-async def start_turn(conversation_id: int | None, question: str | None) -> Turn:
+async def start_turn(user_id: int, conversation_id: int | None, question: str | None) -> Turn:
     """Save the question and an empty answer. Without a question, answer the last one again."""
     async with database.session() as session:
         if conversation_id is None:
             title = " ".join(question.split())[:TITLE_LENGTH]
-            conversation = Conversation(user_id=OWNER_ID, title=title)
+            conversation = Conversation(user_id=user_id, title=title)
             session.add(conversation)
             await session.flush()  # PostgreSQL creates the ID here
             conversation_id = conversation.id
         else:
             found = await session.exec(
-                update(Conversation).where(_owned(conversation_id)).values(updated_at=func.now())
+                update(Conversation).where(_owned(user_id, conversation_id)).values(updated_at=func.now())
             )
             if not found.rowcount:
                 raise NotFound
@@ -92,23 +91,23 @@ async def save_answer(answer_id: int, content: str, complete: bool) -> None:
         await session.commit()
 
 
-async def list_all() -> Sequence[Conversation]:
+async def list_all(user_id: int) -> Sequence[Conversation]:
     """Return the conversations, last used first."""
     async with database.session() as session:
         found = await session.exec(
             select(Conversation)
-            .where(Conversation.user_id == OWNER_ID)
+            .where(Conversation.user_id == user_id)
             .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
         )
         return found.all()
 
 
-async def get(conversation_id: int) -> Conversation:
+async def get(user_id: int, conversation_id: int) -> Conversation:
     """Return the conversation with its messages."""
     async with database.session() as session:
         found = await session.exec(
             select(Conversation)
-            .where(_owned(conversation_id))
+            .where(_owned(user_id, conversation_id))
             .options(selectinload(Conversation.messages))
         )
         conversation = found.one_or_none()
@@ -117,10 +116,10 @@ async def get(conversation_id: int) -> Conversation:
         return conversation
 
 
-async def remove(conversation_id: int) -> None:
+async def remove(user_id: int, conversation_id: int) -> None:
     """Delete a conversation. The database deletes its messages too, but keeps the costs."""
     async with database.session() as session:
-        deleted = await session.exec(delete(Conversation).where(_owned(conversation_id)))
+        deleted = await session.exec(delete(Conversation).where(_owned(user_id, conversation_id)))
         if not deleted.rowcount:
             raise NotFound
         await session.commit()

@@ -70,7 +70,7 @@ def test_same_file_is_saved_once(client):
 def test_same_file_twice_at_the_same_time_is_saved_once(client):
     async def both():
         return await asyncio.gather(
-            *(documents.add("a.pdf", len(PDF), io.BytesIO(PDF)) for _ in range(2))
+            *(documents.add(1, "a.pdf", len(PDF), io.BytesIO(PDF)) for _ in range(2))
         )
 
     (first, first_new), (second, second_new) = asyncio.run(both())

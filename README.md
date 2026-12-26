@@ -6,7 +6,7 @@
 
 Athena is a self-hosted personal AI assistant. The goal is one assistant for your documents, research, learning, coding, and daily tasks, running on your own machine.
 
-**Status: early development.** You can chat with Athena in the browser, open your saved chats, save PDFs, and see what it costs. It finds the chapters in your PDFs, but it cannot answer from them yet.
+**Status: early development.** You can create an account, chat with Athena in the browser, open your saved chats, save PDFs, and see what it costs. It finds the chapters in your PDFs, but it cannot answer from them yet.
 
 ## Start Athena
 
@@ -30,7 +30,7 @@ Then start Athena:
 docker compose up -d --build --wait
 ```
 
-Open **http://localhost:8000** and ask a question. After you change `.env`, run the start command again.
+Open **http://localhost:8000**, choose **Create an account**, and ask a question. After you change `.env`, run the start command again.
 
 **To use OpenAI for chat:** set `CHAT_MODEL=gpt-6-luna` and `OPENAI_API_KEY` in `.env`.
 
@@ -41,6 +41,18 @@ docker compose down
 ```
 
 Do not add `-v` to this command. It deletes all saved chats, costs, and PDFs.
+
+## Your account
+
+Athena is the personal assistant of the person who is logged in, and calls them by their username. You can log in with your username or your email. Athena does not send any email. Each account has its own chats, PDFs, and costs. All accounts use the API keys in `.env`, so the owner of the keys pays for everyone.
+
+**Update from a version without a login:** create your own account first. The first account gets everything that is already saved.
+
+**Forgot your password?** Remove it with this command, with your own username in place of `Asha`. Then create an account with the same username immediately. Your data stays.
+
+```bash
+docker compose exec postgres psql -U athena -c "UPDATE users SET password_hash = NULL WHERE display_name = 'Asha'"
+```
 
 ## Save PDFs
 
@@ -59,7 +71,7 @@ Athena calculates both from the tokens that the AI provider reports for each ans
 
 ## Privacy
 
-Your messages go to the provider of your chat model:
+Your messages and your username go to the provider of your chat model. Your email address stays on your machine.
 
 - **Together AI:** new accounts do not store messages. Check **Prompt storage** in your organization's privacy settings.
 - **OpenAI:** Athena asks OpenAI not to save the responses, but OpenAI can keep logs to detect abuse.
@@ -69,7 +81,7 @@ Athena saves your chats in its database on your machine. They are not encrypted.
 Your PDFs also stay on your machine, and they are not encrypted. Later, when Athena can search them, their full text will go to OpenAI.
 
 > [!WARNING]
-> Athena has no login. Docker makes it available only on your own machine. Do not open port 8000 to a network or the internet.
+> Do not open port 8000 to a network or the internet. Athena uses HTTP, has no limit for wrong passwords, and anyone who can open it can create an account. Docker makes it available only on your own machine.
 
 ## Develop
 

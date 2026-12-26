@@ -776,7 +776,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 |---|---|
 | Services do not import FastAPI | The MCP server can use them later |
 | Services open their own database session | No session stays open while the AI model writes |
-| One origin check for the whole app | Athena has no login, so other websites must not send requests |
+| One origin check for the whole app | Other websites must not send requests with the login of the user |
 | `TrustedHostMiddleware` for `localhost` | Stops a trick where another website points its name to your computer (DNS rebinding) |
 | No CORS | The page and the API have the same origin |
 

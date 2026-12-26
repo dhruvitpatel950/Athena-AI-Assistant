@@ -26,7 +26,7 @@ class WebApp(StaticFiles):
 
 
 async def reject_foreign_origin(request: Request) -> None:
-    """Stop other websites from sending requests to Athena, which has no login."""
+    """Stop other websites from sending requests with the login of the user."""
     origin = request.headers.get("origin")
     if origin and urlsplit(origin).netloc != request.headers.get("host"):
         raise HTTPException(403, "Requests from other websites are not allowed.")

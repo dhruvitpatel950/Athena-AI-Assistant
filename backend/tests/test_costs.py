@@ -80,7 +80,7 @@ def test_unknown_cost_is_counted_only_if_openai_can_charge(client, monkeypatch, 
 def test_groups_by_utc_day_newest_first(client, db):
     for created_at in ("2026-12-24T23:59Z", "2026-12-25T00:01Z", "2026-12-25T05:00+05:30"):
         db.execute(insert(ModelCall).values(
-            model="m", created_at=text(f"'{created_at}'"), paid_usd=1, full_price_usd=2
+            user_id=1, model="m", created_at=text(f"'{created_at}'"), paid_usd=1, full_price_usd=2
         ))
 
     days = client.get("/api/v1/costs").json()["days"]

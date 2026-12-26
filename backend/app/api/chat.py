@@ -8,6 +8,7 @@ from pydantic import BaseModel, StringConstraints, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters.openai_chat import ModelError
+from app.api.auth import CurrentUser
 from app.services import chat, conversations
 
 logger = logging.getLogger(__name__)
@@ -41,13 +42,13 @@ def _error(code: str, message: str, retryable: bool) -> ServerSentEvent:
 
 
 @router.post("/chat", response_class=EventSourceResponse)
-async def send_message(request: ChatRequest) -> AsyncIterator[ServerSentEvent]:
+async def send_message(request: ChatRequest, user: CurrentUser) -> AsyncIterator[ServerSentEvent]:
     try:
-        turn = await conversations.start_turn(request.conversation_id, request.content)
+        turn = await conversations.start_turn(user.id, request.conversation_id, request.content)
         yield ServerSentEvent(
             event="message_started", data={"conversation_id": turn.conversation_id}
         )
-        async for text in chat.answer(turn):
+        async for text in chat.answer(turn, user):
             yield ServerSentEvent(event="token", data={"text": text})
     except conversations.NotFound:
         yield _error("not_found", "This chat was deleted.", False)

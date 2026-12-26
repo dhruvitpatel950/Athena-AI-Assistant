@@ -6,6 +6,16 @@ What was built, why, what failed, and what is still unverified. Git shows the co
 
 ---
 
+## 2026-12-26: Accounts, and a personal assistant
+
+- **Built:** a page to log in or create an account. Athena knows the name of the person and acts as their own assistant. Each account has its own chats, PDFs, and costs.
+- **Decided:** an account has a username, an email address, and a password. People log in with the username or the email. Athena sends no email yet, so it does not confirm the address.
+- **Decided:** the first account takes over the built-in user, so data from before the login is not lost.
+- **Decided:** keep logins in the database and not in a signed token. Then a logout really ends the login, and `.env` needs no new secret.
+- **Tested:** 109 backend and 12 frontend tests, and the full Docker setup in Chrome with two accounts and a real GLM answer.
+- **Known limit:** anyone who can open Athena can create an account and use the API keys. Wrong passwords have no limit. This is acceptable only while Athena is limited to one machine.
+- **Known limit:** Athena knows the name, but nothing else from earlier chats. That needs the memory feature.
+
 ## 2026-12-26: New design and logo
 
 - **Built:** a new neutral design for all screens, in the style of a Mac app. It follows the light or dark setting of the system. A simple one-color owl replaces the detailed owl and crescent.
